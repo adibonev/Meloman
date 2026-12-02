@@ -1,7 +1,7 @@
 import {
   gradeAnswer,
   isCloseTextAnswer,
-  levenshteinDistance,
+  typoDistance,
   normalizeAnswer,
   type QuestionForGrading,
 } from "./grading";
@@ -63,9 +63,22 @@ describe("live quiz grading", () => {
   });
 
   it("calculates edit distance for typo-sensitive text grading", () => {
-    expect(levenshteinDistance("queen", "queen")).toBe(0);
-    expect(levenshteinDistance("fredie", "freddie")).toBe(1);
-    expect(levenshteinDistance("bowie", "queen")).toBeGreaterThan(2);
+    expect(typoDistance("queen", "queen")).toBe(0);
+    expect(typoDistance("fredie", "freddie")).toBe(1);
+    expect(typoDistance("bowie", "queen")).toBeGreaterThan(2);
+  });
+
+  it("counts a swap of two adjacent letters as one typo", () => {
+    expect(typoDistance("garfunkle", "garfunkel")).toBe(1);
+    expect(typoDistance("ab", "ba")).toBe(1);
+    expect(
+      isCloseTextAnswer("Simon and garfunkle", ["Simon & Garfunkel"])
+    ).toBe(true);
+    expect(isCloseTextAnswer("Termniator", ["Terminator"])).toBe(true);
+    // A swap plus another slip is still two typos.
+    expect(isCloseTextAnswer("Termniatr", ["Terminator"])).toBe(false);
+    // Short answers stay exact, swap or not.
+    expect(isCloseTextAnswer("Qeuen", ["Queen"])).toBe(false);
   });
 
   it("grades multiple choice answers exactly", () => {

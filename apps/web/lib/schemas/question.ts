@@ -43,8 +43,8 @@ export type CreateMultipleChoiceQuestionInput = z.infer<
   typeof createMultipleChoiceQuestionSchema
 >;
 
-// Open-text answers are matched server-side via Levenshtein <= 2 against any
-// entry in `acceptableAnswers`. The first entry doubles as the canonical
+// Open-text answers are matched server-side by `isCloseTextAnswer`
+// (lib/live-quiz/grading.ts) against any entry in `acceptableAnswers`. The first entry doubles as the canonical
 // answer shown on the host's reveal screen.
 export const createOpenTextQuestionSchema = z.object({
   questionText: z.string().min(5, "questionTextMin").max(500, "questionTextMax"),

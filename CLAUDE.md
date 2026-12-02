@@ -447,7 +447,9 @@ Open text answers matched against `acceptable_answers: string[]`:
    punctuation, drop a leading English article (the/a/an), ignore spaces
    (`textAnswerKey` in `apps/web/lib/live-quiz/grading.ts`)
 2. Exact match against any acceptable answer = correct. Answers of 9+
-   letters (spaces excluded) also accept Levenshtein distance ≤ 1.
+   letters (spaces excluded) also accept one typo: a wrong, missing or
+   extra letter, or two adjacent letters swapped ("garfunkle"), i.e.
+   optimal string alignment distance ≤ 1 (`typoDistance`).
    Short answers get no typo budget: "Abba"/"Aqua" or "Cher"/"Char" are
    different answers. (Was ≤ 2 for every length until 2026-12, changed
    for the "Кино и музика" quiz.)

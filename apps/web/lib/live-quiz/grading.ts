@@ -64,26 +64,35 @@ export function allowedTypos(acceptedKey: string): number {
   return acceptedKey.length >= TYPO_TOLERANCE_MIN_LENGTH ? 1 : 0;
 }
 
-export function levenshteinDistance(a: string, b: string): number {
-  const previous = Array.from({ length: b.length + 1 }, (_, i) => i);
-  const current = Array.from({ length: b.length + 1 }, () => 0);
+/**
+ * Optimal string alignment distance: Levenshtein (insert, delete, replace)
+ * plus swapping two adjacent letters as a single edit. A player typing
+ * "garfunkle" for "garfunkel" made one slip, not two.
+ */
+export function typoDistance(a: string, b: string): number {
+  const d: number[][] = Array.from({ length: a.length + 1 }, (_, i) =>
+    Array.from({ length: b.length + 1 }, (_, j) =>
+      i === 0 ? j : j === 0 ? i : 0
+    )
+  );
 
   for (let i = 1; i <= a.length; i++) {
-    current[0] = i;
     for (let j = 1; j <= b.length; j++) {
       const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-      current[j] = Math.min(
-        current[j - 1] + 1,
-        previous[j] + 1,
-        previous[j - 1] + cost
+      d[i][j] = Math.min(
+        d[i - 1][j] + 1,
+        d[i][j - 1] + 1,
+        d[i - 1][j - 1] + cost
       );
-    }
-    for (let j = 0; j <= b.length; j++) {
-      previous[j] = current[j];
+      const swapped =
+        i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1];
+      if (swapped) {
+        d[i][j] = Math.min(d[i][j], d[i - 2][j - 2] + 1);
+      }
     }
   }
 
-  return previous[b.length];
+  return d[a.length][b.length];
 }
 
 export function isCloseTextAnswer(
@@ -99,7 +108,7 @@ export function isCloseTextAnswer(
     if (submittedKey === acceptedKey) return true;
     const typos = allowedTypos(acceptedKey);
     return (
-      typos > 0 && levenshteinDistance(submittedKey, acceptedKey) <= typos
+      typos > 0 && typoDistance(submittedKey, acceptedKey) <= typos
     );
   });
 }

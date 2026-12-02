@@ -20,7 +20,8 @@ export type QuestionForGrading = {
     | "audio"
     | "image_reveal"
     | "lyric_blank"
-    | "decade";
+    | "decade"
+    | "emoji";
   correctAnswer: unknown;
   acceptableAnswers: unknown;
   pointsBase: number;
@@ -154,7 +155,9 @@ export function gradeAnswer(
   if (
     submitted.questionType === "open_text" ||
     submitted.questionType === "audio" ||
-    submitted.questionType === "image_reveal"
+    submitted.questionType === "image_reveal" ||
+    // Emoji questions only differ in how the prompt is shown.
+    submitted.questionType === "emoji"
   ) {
     const isCorrect = isCloseTextAnswer(
       submitted.textAnswer,

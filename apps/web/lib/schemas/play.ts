@@ -96,6 +96,10 @@ export const submitAnswerSchema = z
       textAnswer: textAnswerField,
     }),
     z.object({
+      questionType: z.literal("emoji"),
+      textAnswer: textAnswerField,
+    }),
+    z.object({
       questionType: z.literal("lyric_blank"),
       lyricAnswers: z
         .array(textAnswerField)

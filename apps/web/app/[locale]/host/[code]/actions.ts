@@ -468,7 +468,12 @@ export async function resumeSessionAction(
 // Question types where override makes sense. Multiple choice / decade are
 // auto-graded against unambiguous values; lyric_blank scoring is per-blank
 // and we don't yet expose per-blank override in the UI.
-const OVERRIDABLE_QUESTION_TYPES = ["open_text", "audio", "image_reveal"] as const;
+const OVERRIDABLE_QUESTION_TYPES = [
+  "open_text",
+  "audio",
+  "image_reveal",
+  "emoji",
+] as const;
 type OverridableType = (typeof OVERRIDABLE_QUESTION_TYPES)[number];
 
 function isOverridable(value: string): value is OverridableType {

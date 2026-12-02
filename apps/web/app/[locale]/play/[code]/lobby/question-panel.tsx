@@ -18,7 +18,8 @@ type QuestionType =
   | "audio"
   | "image_reveal"
   | "lyric_blank"
-  | "decade";
+  | "decade"
+  | "emoji";
 
 type LobbyQuestion = {
   id: string;
@@ -51,6 +52,7 @@ const TEXT_QUESTION_TYPES: readonly QuestionType[] = [
   "open_text",
   "audio",
   "image_reveal",
+  "emoji",
 ];
 
 // 1900s … the current decade — the same range the server schema accepts.

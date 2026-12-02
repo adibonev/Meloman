@@ -315,3 +315,19 @@ describe("live quiz grading", () => {
     ).toBeNull();
   });
 });
+
+describe("emoji questions", () => {
+  it("are graded like open text", () => {
+    const result = gradeAnswer(
+      {
+        id: "e1",
+        questionType: "emoji",
+        correctAnswer: "Home Alone",
+        acceptableAnswers: ["Сам вкъщи"],
+        pointsBase: 2,
+      },
+      { questionType: "emoji", textAnswer: "сам вкъщи" }
+    );
+    expect(result).toMatchObject({ isCorrect: true, pointsAwarded: 2 });
+  });
+});

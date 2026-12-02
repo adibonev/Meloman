@@ -9,6 +9,7 @@ import { BlurredImage } from "@/components/live/blurred-image";
 import { TimerCountdown } from "@/components/live/timer-countdown";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DECADE_MAX, DECADE_MIN_YEAR } from "@/lib/schemas/question";
 import { submitAnswerAction } from "../actions";
 
 type QuestionType =
@@ -52,9 +53,10 @@ const TEXT_QUESTION_TYPES: readonly QuestionType[] = [
   "image_reveal",
 ];
 
+// 1900s … the current decade — the same range the server schema accepts.
 const DECADE_OPTIONS = Array.from(
-  { length: 14 },
-  (_, index) => 1900 + index * 10
+  { length: (DECADE_MAX - DECADE_MIN_YEAR) / 10 + 1 },
+  (_, index) => DECADE_MIN_YEAR + index * 10
 );
 
 type LeaderboardEntry = {

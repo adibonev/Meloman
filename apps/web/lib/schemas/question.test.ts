@@ -144,5 +144,13 @@ describe("question schemas", () => {
         correctYear: 1899,
       }).success
     ).toBe(false);
+
+    // No song is from the future.
+    expect(
+      createDecadeQuestionSchema.safeParse({
+        ...BASE_QUESTION,
+        correctYear: new Date().getFullYear() + 1,
+      }).success
+    ).toBe(false);
   });
 });

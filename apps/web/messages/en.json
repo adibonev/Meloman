@@ -230,7 +230,7 @@
     "answersMaxBlank": "No more than 10 blanks per question",
     "blanksCountMismatch": "Number of answers does not match the number of ___ in the text",
     "yearMin": "Year must be at least 1900",
-    "yearMax": "Year cannot be greater than 2030",
+    "yearMax": "Year cannot be in the future",
     "blurMin": "Blur must be at least 2px",
     "blurMax": "Blur cannot be more than 80px",
     "advancementTopNMin": "Number of advancing teams cannot be negative",

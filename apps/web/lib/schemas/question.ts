@@ -223,8 +223,13 @@ export type CreateLyricBlankQuestionInput = z.infer<
 // from it. Player guesses both at runtime — partial credit per CLAUDE.md
 // §3.1 Type 6: decade = 1 × pointsBase, exact year = 2 × pointsBase
 // (max 3 × pointsBase, since correct year implies correct decade).
+// The upper bound is the current year: no song is from the future. Shared
+// with the player-side schema (lib/schemas/play.ts) so the admin can't
+// author an answer that players are not allowed to type.
 export const DECADE_MIN_YEAR = 1900;
-export const DECADE_MAX_YEAR = 2030;
+export const DECADE_MAX_YEAR = new Date().getFullYear();
+// Decade buckets 1900, 1910, … up to the one holding the current year.
+export const DECADE_MAX = Math.floor(DECADE_MAX_YEAR / 10) * 10;
 
 export function decadeFromYear(year: number): number {
   return Math.floor(year / 10) * 10;

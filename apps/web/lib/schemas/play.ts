@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { DECADE_MAX, DECADE_MAX_YEAR, DECADE_MIN_YEAR } from "@/lib/schemas/question";
 
 export const joinAsAnonymousSchema = z.object({
   // Player display name shown on the leaderboard. Loose bounds — the BG side
@@ -53,6 +54,19 @@ export const transferCaptainSchema = z.object({
 
 export type TransferCaptainInput = z.infer<typeof transferCaptainSchema>;
 
+// The exact year is optional: the decade alone earns partial credit. An
+// empty form field arrives as "" (and a missing JSON key as undefined), so
+// both mean "no year" instead of failing the number coercion.
+const optionalYearField = z.preprocess(
+  (value) => (value === "" || value === null ? undefined : value),
+  z.coerce
+    .number()
+    .int()
+    .min(DECADE_MIN_YEAR, "yearMin")
+    .max(DECADE_MAX_YEAR, "yearMax")
+    .optional()
+);
+
 const textAnswerField = z
   .string()
   .trim()
@@ -93,9 +107,10 @@ export const submitAnswerSchema = z
       decade: z.coerce
         .number()
         .int()
-        .min(1900, "yearMin")
-        .max(2030, "yearMax"),
-      year: z.coerce.number().int().min(1900, "yearMin").max(2030, "yearMax"),
+        .min(DECADE_MIN_YEAR, "yearMin")
+        .max(DECADE_MAX, "yearMax")
+        .refine((decade) => decade % 10 === 0, "yearMin"),
+      year: optionalYearField,
     }),
   ])
   .superRefine((data, ctx) => {
@@ -104,7 +119,7 @@ export const submitAnswerSchema = z
     // award a "correct decade" point even though the player's intent was
     // self-contradictory. Applied as superRefine on the parent because
     // Zod's discriminatedUnion does not accept ZodEffects branches.
-    if (data.questionType !== "decade") return;
+    if (data.questionType !== "decade" || data.year === undefined) return;
     if (data.year < data.decade || data.year > data.decade + 9) {
       ctx.addIssue({
         path: ["year"],

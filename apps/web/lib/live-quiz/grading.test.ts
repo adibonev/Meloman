@@ -35,6 +35,33 @@ describe("live quiz grading", () => {
     expect(isCloseTextAnswer("   ", ["Freddie Mercury"])).toBe(false);
   });
 
+  it("treats & as 'and' and ignores a leading English article", () => {
+    expect(normalizeAnswer("Simon & Garfunkel")).toBe("simon and garfunkel");
+    expect(isCloseTextAnswer("Beatles", ["The Beatles"])).toBe(true);
+    expect(isCloseTextAnswer("the beatles", ["Beatles"])).toBe(true);
+    expect(isCloseTextAnswer("A-ha", ["a-ha"])).toBe(true);
+  });
+
+  it("ignores spaces and punctuation between words", () => {
+    expect(isCloseTextAnswer("ACDC", ["AC/DC"])).toBe(true);
+    expect(isCloseTextAnswer("Guns N Roses", ["Guns N' Roses"])).toBe(true);
+  });
+
+  it("allows one typo only on longer answers", () => {
+    // Under 9 letters: must be exact.
+    expect(isCloseTextAnswer("Qeen", ["Queen"])).toBe(false);
+    expect(isCloseTextAnswer("Abba", ["Aqua"])).toBe(false);
+    expect(isCloseTextAnswer("Titanik", ["Титаник", "Titanic"])).toBe(false);
+    // 9+ letters: one typo is fine, two are not.
+    expect(isCloseTextAnswer("Terminatr", ["Terminator"])).toBe(true);
+    expect(isCloseTextAnswer("Termnatr", ["Terminator"])).toBe(false);
+  });
+
+  it("accepts every listed language variant", () => {
+    expect(isCloseTextAnswer("Титаник", ["Titanic", "Титаник"])).toBe(true);
+    expect(isCloseTextAnswer("titanic", ["Titanic", "Титаник"])).toBe(true);
+  });
+
   it("calculates edit distance for typo-sensitive text grading", () => {
     expect(levenshteinDistance("queen", "queen")).toBe(0);
     expect(levenshteinDistance("fredie", "freddie")).toBe(1);
@@ -236,6 +263,34 @@ describe("live quiz grading", () => {
       isCorrect: false,
       pointsAwarded: 0,
     });
+  });
+
+  it("awards the decade point when the year is left empty", () => {
+    expect(
+      gradeAnswer(
+        question({
+          questionType: "decade",
+          correctAnswer: 1997,
+          pointsBase: 1,
+        }),
+        { questionType: "decade", decade: 1990 }
+      )
+    ).toMatchObject({
+      submittedAnswer: { decade: 1990 },
+      isCorrect: false,
+      pointsAwarded: 1,
+    });
+
+    expect(
+      gradeAnswer(
+        question({
+          questionType: "decade",
+          correctAnswer: 1997,
+          pointsBase: 1,
+        }),
+        { questionType: "decade", decade: 1990, year: 1997 }
+      )
+    ).toMatchObject({ isCorrect: true, pointsAwarded: 3 });
   });
 
   it("rejects mismatched submitted question types", () => {

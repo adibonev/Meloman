@@ -142,4 +142,39 @@ describe("play schemas", () => {
       }).success
     ).toBe(true);
   });
+
+  it("accepts a decade answer with no year", () => {
+    // Empty form field and missing JSON key both mean "decade only".
+    expect(
+      submitAnswerSchema.parse({
+        questionType: "decade",
+        decade: "1990",
+        year: "",
+      })
+    ).toEqual({ questionType: "decade", decade: 1990, year: undefined });
+    expect(
+      submitAnswerSchema.safeParse({ questionType: "decade", decade: 1990 })
+        .success
+    ).toBe(true);
+  });
+
+  it("rejects future years, future decades and non-decade values", () => {
+    const nextYear = new Date().getFullYear() + 1;
+    const nextDecade = Math.floor(nextYear / 10) * 10 + 10;
+    expect(
+      submitAnswerSchema.safeParse({
+        questionType: "decade",
+        decade: Math.floor(nextYear / 10) * 10,
+        year: nextYear,
+      }).success
+    ).toBe(false);
+    expect(
+      submitAnswerSchema.safeParse({ questionType: "decade", decade: nextDecade })
+        .success
+    ).toBe(false);
+    expect(
+      submitAnswerSchema.safeParse({ questionType: "decade", decade: 1975 })
+        .success
+    ).toBe(false);
+  });
 });

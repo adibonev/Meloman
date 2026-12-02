@@ -4,7 +4,7 @@ export type SubmittedAnswer =
   | number
   | string
   | string[]
-  | { decade: number; year: number };
+  | { decade: number; year?: number };
 
 export type GradeResult = {
   submittedAnswer: SubmittedAnswer;
@@ -31,9 +31,37 @@ export function normalizeAnswer(value: string): string {
     .normalize("NFD")
     .replace(/\p{Diacritic}/gu, "")
     .toLowerCase()
+    // "Simon & Garfunkel" and "Simon and Garfunkel" are the same answer.
+    // Done before the punctuation strip, which would erase the "&".
+    .replace(/&/g, " and ")
     .replace(/[^\p{Letter}\p{Number}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
+}
+
+const LEADING_ARTICLE = /^(the|a|an) /;
+
+/**
+ * Comparison key for free-text answers (open text, audio, image reveal).
+ * On top of normalizeAnswer it drops a leading English article ("The
+ * Beatles" = "Beatles") and all spaces ("ACDC" = "AC/DC" = "AC DC").
+ * Kept separate from normalizeAnswer because lyric blanks compare single
+ * words, where "a" or "the" can be the whole expected answer.
+ */
+export function textAnswerKey(value: string): string {
+  return normalizeAnswer(value).replace(LEADING_ARTICLE, "").replace(/ /g, "");
+}
+
+/**
+ * Accepted answers of at least this many characters (spaces excluded)
+ * tolerate one typo; shorter ones must match exactly. A typo budget on
+ * short answers turns wrong answers into right ones ("Qeen"/"Queen" is
+ * fine, but "Cher"/"Char" or "Abba"/"Aqua" are not).
+ */
+export const TYPO_TOLERANCE_MIN_LENGTH = 9;
+
+export function allowedTypos(acceptedKey: string): number {
+  return acceptedKey.length >= TYPO_TOLERANCE_MIN_LENGTH ? 1 : 0;
 }
 
 export function levenshteinDistance(a: string, b: string): number {
@@ -62,15 +90,16 @@ export function isCloseTextAnswer(
   submitted: string,
   accepted: string[]
 ): boolean {
-  const normalizedSubmitted = normalizeAnswer(submitted);
-  if (!normalizedSubmitted) return false;
+  const submittedKey = textAnswerKey(submitted);
+  if (!submittedKey) return false;
 
   return accepted.some((candidate) => {
-    const normalizedCandidate = normalizeAnswer(candidate);
+    const acceptedKey = textAnswerKey(candidate);
+    if (!acceptedKey) return false;
+    if (submittedKey === acceptedKey) return true;
+    const typos = allowedTypos(acceptedKey);
     return (
-      normalizedCandidate.length > 0 &&
-      (normalizedSubmitted === normalizedCandidate ||
-        levenshteinDistance(normalizedSubmitted, normalizedCandidate) <= 2)
+      typos > 0 && levenshteinDistance(submittedKey, acceptedKey) <= typos
     );
   });
 }

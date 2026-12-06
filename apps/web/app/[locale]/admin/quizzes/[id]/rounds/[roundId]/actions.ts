@@ -1,18 +1,13 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { db } from "@meloman/db";
 import { questions, rounds } from "@meloman/db/schema";
 import { auth } from "@/auth";
 import { redirect } from "@/i18n/navigation";
-import { uploadObject } from "@/lib/r2";
-import {
-  GUEST_VIDEO_ACCEPTED_MIME_TYPES,
-  GUEST_VIDEO_MAX_SIZE_BYTES,
-  createRoundSchema,
-} from "@/lib/schemas/round";
+import { createRoundSchema } from "@/lib/schemas/round";
+import { verifyUploadedMedia } from "@/lib/uploaded-media";
 
 export async function updateRoundAction(
   quizId: string,
@@ -84,19 +79,14 @@ export async function uploadRoundGuestVideoAction(
     return { errorKey: "forbidden" as const };
   }
 
-  const videoFile = formData.get("guestVideoFile");
-  if (!(videoFile instanceof File) || videoFile.size === 0) {
-    return { errorKey: "guestVideoMissing" as const };
-  }
-  if (videoFile.size > GUEST_VIDEO_MAX_SIZE_BYTES) {
+  // The browser already uploaded the video to R2 and sends only its key.
+  const key = formData.get("guestVideoKey");
+  const mediaError = await verifyUploadedMedia("guestVideo", key);
+  if (mediaError === "mediaTooLarge") {
     return { errorKey: "guestVideoTooLarge" as const };
   }
-  if (
-    !GUEST_VIDEO_ACCEPTED_MIME_TYPES.includes(
-      videoFile.type as (typeof GUEST_VIDEO_ACCEPTED_MIME_TYPES)[number]
-    )
-  ) {
-    return { errorKey: "guestVideoWrongType" as const };
+  if (mediaError || typeof key !== "string") {
+    return { errorKey: "guestVideoMissing" as const };
   }
 
   const [existing] = await db
@@ -107,16 +97,6 @@ export async function uploadRoundGuestVideoAction(
 
   if (!existing) {
     return { errorKey: "notFound" as const };
-  }
-
-  // Upload first; if it fails we never write a half-baked DB row.
-  const key = `round-video/${randomUUID()}.mp4`;
-  try {
-    const buffer = new Uint8Array(await videoFile.arrayBuffer());
-    await uploadObject(key, buffer, "video/mp4");
-  } catch (err) {
-    console.error("R2 guest video upload failed:", err);
-    return { errorKey: "uploadFailed" as const };
   }
 
   await db

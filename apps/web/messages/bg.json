@@ -548,8 +548,8 @@
     "blurHint": "По-малки стойности → по-разпознаваема снимка. Препоръчително: 16-30px за лесни въпроси, 30-50px за трудни.",
     "blurPreviewOriginal": "Оригинал",
     "blurPreviewBlurred": "С {blur}px размазване",
-    "audioFileLabel": "MP3 клип",
-    "audioFileHint": "Препоръчително 5–30 сек. Само .mp3 файлове, до 6 MB. Аудиото се качва в Cloudflare R2 и се възпроизвежда през сигнатиран URL.",
+    "audioFileLabel": "Аудио клип (MP3 или M4A)",
+    "audioFileHint": "Препоръчително 5–30 сек. Файлове .mp3 или .m4a, до 15 MB. Качва се директно в Cloudflare R2 и се възпроизвежда през сигнатиран URL.",
     "audioDuration": "Засечена продължителност: {seconds} сек (макс {max})",
     "audioOverRecommended": "Файлът надхвърля препоръчителните 30 сек. По време на quiz клипът ще бъде отрязан до времето за отговор.",
     "audioSilenceWarning": "Файлът е {fileDuration} сек, а времето за отговор е {timeLimit} сек — последните {silenceSeconds} сек ще са тишина.",
@@ -1048,5 +1048,8 @@
     "previous": "Назад",
     "next": "Напред",
     "pageOf": "Страница {page} от {total}"
+  },
+  "AdminUpload": {
+    "progress": "Качване на файла: {percent}%"
   }
 }

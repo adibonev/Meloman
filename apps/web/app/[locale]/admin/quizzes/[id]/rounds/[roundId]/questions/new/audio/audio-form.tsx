@@ -4,11 +4,12 @@ import { useRef, useState, useTransition } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import {
-  AUDIO_ACCEPTED_MIME_TYPES,
   AUDIO_MAX_DURATION_SECONDS,
-  AUDIO_MAX_SIZE_BYTES,
   createAudioQuestionMetadataSchema,
 } from "@/lib/schemas/question";
+import { checkMediaFile, MEDIA_UPLOAD_KINDS } from "@/lib/media-upload";
+import { namedUploadError, uploadMediaFile } from "@/lib/upload-client";
+import { UploadProgress } from "@/components/admin/upload-progress";
 import { createAudioQuestionAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -62,6 +63,7 @@ export function AudioForm({
   const [audioFileError, setAudioFileError] = useState<
     "audioMissing" | "audioTooLarge" | "audioWrongType" | null
   >(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -111,18 +113,11 @@ export function AudioForm({
       setAudioFile(null);
       return;
     }
-    if (file.size > AUDIO_MAX_SIZE_BYTES) {
-      setAudioFileError("audioTooLarge");
-      setAudioFile(null);
-      e.target.value = "";
-      return;
-    }
-    if (
-      !AUDIO_ACCEPTED_MIME_TYPES.includes(
-        file.type as (typeof AUDIO_ACCEPTED_MIME_TYPES)[number]
-      )
-    ) {
-      setAudioFileError("audioWrongType");
+    const fileError = checkMediaFile("audio", file);
+    if (fileError) {
+      setAudioFileError(
+        fileError === "mediaTooLarge" ? "audioTooLarge" : "audioWrongType"
+      );
       setAudioFile(null);
       e.target.value = "";
       return;
@@ -145,12 +140,25 @@ export function AudioForm({
       return;
     }
     startTransition(async () => {
+      setUploadProgress(0);
+      const upload = await uploadMediaFile("audio", audioFile, setUploadProgress);
+      setUploadProgress(null);
+      if (!upload.ok) {
+        setServerErrorKey(
+          namedUploadError(upload.errorKey, {
+            missing: "audioMissing",
+            tooLarge: "audioTooLarge",
+            wrongType: "audioWrongType",
+          })
+        );
+        return;
+      }
       const formData = new FormData();
       formData.set("questionText", values.questionText);
       formData.set("acceptableAnswers", values.acceptableAnswersText);
       formData.set("timeLimitSeconds", String(values.timeLimitSeconds));
       formData.set("pointsBase", String(values.pointsBase));
-      formData.set("audioFile", audioFile);
+      formData.set("audioKey", upload.key);
       const result = await createAudioQuestionAction(
         quizId,
         roundId,
@@ -204,7 +212,7 @@ export function AudioForm({
           ref={fileInputRef}
           id="audioFile"
           type="file"
-          accept={AUDIO_ACCEPTED_MIME_TYPES.join(",")}
+          accept={MEDIA_UPLOAD_KINDS.audio.mimeTypes.join(",")}
           onChange={onFileChange}
           className="block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/80"
         />
@@ -314,6 +322,8 @@ export function AudioForm({
           {t(`errors.${serverErrorKey}`)}
         </p>
       )}
+
+      {uploadProgress !== null && <UploadProgress fraction={uploadProgress} />}
 
       <Button type="submit" size="lg" disabled={isPending}>
         {isPending ? t("uploading") : t("submit")}

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MEDIA_UPLOAD_KINDS } from "@/lib/media-upload";
 
 export const ROUND_TYPES = ["standard", "mystery_artist", "final"] as const;
 
@@ -14,7 +15,9 @@ export const ADVANCEMENT_TOP_N_MAX = 32;
 // well under the bumped body limit. Large clips are a documented
 // post-launch upgrade to the signed-URL flow (lib/r2.ts, docs/backlog).
 export const GUEST_VIDEO_ACCEPTED_MIME_TYPES = ["video/mp4"] as const;
-export const GUEST_VIDEO_MAX_SIZE_BYTES = 30 * 1024 * 1024;
+// Uploaded straight to R2 from the browser, so no longer bound by the
+// ~4.5 MB Vercel request cap; see lib/media-upload.ts.
+export const GUEST_VIDEO_MAX_SIZE_BYTES = MEDIA_UPLOAD_KINDS.guestVideo.maxBytes;
 
 export const createRoundSchema = z.object({
   title: z.string().min(2, "titleMin").max(200, "titleMax"),

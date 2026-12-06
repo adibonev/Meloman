@@ -1,18 +1,13 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { db } from "@meloman/db";
 import { questions, quizzes, rounds } from "@meloman/db/schema";
 import { auth } from "@/auth";
 import { redirect } from "@/i18n/navigation";
-import { uploadObject } from "@/lib/r2";
-import {
-  AUDIO_ACCEPTED_MIME_TYPES,
-  AUDIO_MAX_SIZE_BYTES,
-  createAudioQuestionMetadataSchema,
-} from "@/lib/schemas/question";
+import { createAudioQuestionMetadataSchema } from "@/lib/schemas/question";
+import { verifyUploadedMedia } from "@/lib/uploaded-media";
 
 export async function createAudioQuestionAction(
   quizId: string,
@@ -27,19 +22,15 @@ export async function createAudioQuestionAction(
     return { errorKey: "forbidden" as const };
   }
 
-  const audioFile = formData.get("audioFile");
-  if (!(audioFile instanceof File) || audioFile.size === 0) {
-    return { errorKey: "audioMissing" as const };
-  }
-  if (audioFile.size > AUDIO_MAX_SIZE_BYTES) {
+  // The browser already uploaded the clip to R2 (see lib/upload-client.ts)
+  // and sends only its key.
+  const key = formData.get("audioKey");
+  const mediaError = await verifyUploadedMedia("audio", key);
+  if (mediaError === "mediaTooLarge") {
     return { errorKey: "audioTooLarge" as const };
   }
-  if (
-    !AUDIO_ACCEPTED_MIME_TYPES.includes(
-      audioFile.type as (typeof AUDIO_ACCEPTED_MIME_TYPES)[number]
-    )
-  ) {
-    return { errorKey: "audioWrongType" as const };
+  if (mediaError || typeof key !== "string") {
+    return { errorKey: "audioMissing" as const };
   }
 
   const rawAnswers = (formData.get("acceptableAnswers") ?? "").toString();
@@ -75,16 +66,6 @@ export async function createAudioQuestionAction(
     return { errorKey: "roundNotFound" as const };
   }
 
-  // Upload first; if it fails we never write a half-baked DB row.
-  const key = `quiz-audio/${randomUUID()}.mp3`;
-  try {
-    const buffer = new Uint8Array(await audioFile.arrayBuffer());
-    await uploadObject(key, buffer, "audio/mpeg");
-  } catch (err) {
-    console.error("R2 audio upload failed:", err);
-    return { errorKey: "uploadFailed" as const };
-  }
-
   const [{ maxOrder }] = await db
     .select({ maxOrder: sql<number | null>`max(${questions.orderIndex})` })
     .from(questions)
@@ -99,6 +80,7 @@ export async function createAudioQuestionAction(
     correctAnswer: parsed.data.acceptableAnswers[0],
     acceptableAnswers: parsed.data.acceptableAnswers,
     mediaUrl: key,
+    mediaType: "audio",
     mediaSource: "Other",
     orderIndex: nextOrder,
     timeLimitSeconds: parsed.data.timeLimitSeconds,

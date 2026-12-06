@@ -14,6 +14,8 @@ import {
   createImageRevealQuestionMetadataSchema,
   type ImageSource,
 } from "@/lib/schemas/question";
+import { namedUploadError, uploadMediaFile } from "@/lib/upload-client";
+import { UploadProgress } from "@/components/admin/upload-progress";
 import { createImageRevealQuestionAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,6 +78,7 @@ export function ImageRevealForm({
   const [imageFileError, setImageFileError] = useState<
     "imageMissing" | "imageTooLarge" | "imageWrongType" | null
   >(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -228,6 +231,19 @@ export function ImageRevealForm({
       return;
     }
     startTransition(async () => {
+      setUploadProgress(0);
+      const upload = await uploadMediaFile("image", imageFile, setUploadProgress);
+      setUploadProgress(null);
+      if (!upload.ok) {
+        setServerErrorKey(
+          namedUploadError(upload.errorKey, {
+            missing: "imageMissing",
+            tooLarge: "imageTooLarge",
+            wrongType: "imageWrongType",
+          })
+        );
+        return;
+      }
       const formData = new FormData();
       formData.set("questionText", values.questionText);
       formData.set("acceptableAnswers", values.acceptableAnswersText);
@@ -238,7 +254,7 @@ export function ImageRevealForm({
       formData.set("blurPx", String(values.blurPx));
       formData.set("timeLimitSeconds", String(values.timeLimitSeconds));
       formData.set("pointsBase", String(values.pointsBase));
-      formData.set("imageFile", imageFile);
+      formData.set("imageKey", upload.key);
       const result = await createImageRevealQuestionAction(
         quizId,
         roundId,
@@ -456,6 +472,8 @@ export function ImageRevealForm({
           {t(`errors.${serverErrorKey}`)}
         </p>
       )}
+
+      {uploadProgress !== null && <UploadProgress fraction={uploadProgress} />}
 
       <Button type="submit" size="lg" disabled={isPending}>
         {isPending ? t("uploading") : t("submit")}

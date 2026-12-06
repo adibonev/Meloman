@@ -1,5 +1,6 @@
 import {
   GetObjectCommand,
+  HeadObjectCommand,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -15,21 +16,47 @@ export const r2 = new S3Client({
   region: "auto",
   endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
   credentials: { accessKeyId, secretAccessKey },
+  // Newer SDKs add a CRC32 checksum of the (empty) body to presigned PUT
+  // URLs, so a browser upload of the real file fails the check. Only send
+  // checksums when an operation requires one.
+  requestChecksumCalculation: "WHEN_REQUIRED",
 });
 
 const DEFAULT_EXPIRES_IN_SECONDS = 300;
 
+/**
+ * Signed URL for a browser PUT straight to R2. Content type and length are
+ * part of the signature, so the browser cannot send a bigger or different
+ * file than the one the server approved.
+ */
 export async function getUploadUrl(
   key: string,
   contentType: string,
+  contentLength: number,
   expiresIn = DEFAULT_EXPIRES_IN_SECONDS,
 ): Promise<string> {
   const command = new PutObjectCommand({
     Bucket: R2_BUCKET,
     Key: key,
     ContentType: contentType,
+    ContentLength: contentLength,
   });
-  return getSignedUrl(r2, command, { expiresIn });
+  return getSignedUrl(r2, command, {
+    expiresIn,
+    signableHeaders: new Set(["content-type", "content-length"]),
+  });
+}
+
+/** Size of an uploaded object, or null when it does not exist. */
+export async function getObjectSize(key: string): Promise<number | null> {
+  try {
+    const head = await r2.send(
+      new HeadObjectCommand({ Bucket: R2_BUCKET, Key: key }),
+    );
+    return head.ContentLength ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export async function getDownloadUrl(

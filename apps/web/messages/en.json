@@ -548,8 +548,8 @@
     "blurHint": "Lower values → more recognizable image. Recommended: 16-30px for easy questions, 30-50px for hard ones.",
     "blurPreviewOriginal": "Original",
     "blurPreviewBlurred": "With {blur}px blur",
-    "audioFileLabel": "MP3 clip",
-    "audioFileHint": "Recommended 5–30 sec. .mp3 files only, up to 6 MB. Audio is stored on Cloudflare R2 and played through a signed URL.",
+    "audioFileLabel": "Audio clip (MP3 or M4A)",
+    "audioFileHint": "Recommended 5–30 sec. .mp3 or .m4a files, up to 15 MB. Uploaded straight to Cloudflare R2 and played through a signed URL.",
     "audioDuration": "Detected duration: {seconds} sec (max {max})",
     "audioOverRecommended": "This file exceeds the recommended 30 sec. During the quiz the clip will be capped to the answer time limit.",
     "audioSilenceWarning": "Clip is {fileDuration} sec but the answer time is {timeLimit} sec — the last {silenceSeconds} sec will be silence.",
@@ -1048,5 +1048,8 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {page} of {total}"
+  },
+  "AdminUpload": {
+    "progress": "Uploading file: {percent}%"
   }
 }

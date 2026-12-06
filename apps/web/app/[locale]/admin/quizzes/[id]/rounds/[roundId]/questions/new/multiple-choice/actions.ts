@@ -1,20 +1,24 @@
 "use server";
 
 import { getLocale } from "next-intl/server";
-import { db } from "@meloman/db";
-import { questions } from "@meloman/db/schema";
 import { redirect } from "@/i18n/navigation";
 import {
-  placeNewQuestion,
+  editedQuestion,
   questionAdminError,
+  saveQuestion,
 } from "@/lib/question-placement";
-import { readQuestionMedia } from "@/lib/uploaded-media";
+import { optionImageKeys } from "@/lib/live-quiz/question-media";
+import { mediaColumns, readQuestionMedia } from "@/lib/uploaded-media";
 import {
   createMultipleChoiceQuestionSchema,
   MULTIPLE_CHOICE_OPTION_COUNT,
 } from "@/lib/schemas/question";
 
-export async function createMultipleChoiceQuestionAction(
+/**
+ * Adds a multiple-choice question (or a block's sub-question), or with
+ * `questionId` saves an edit of one.
+ */
+export async function saveMultipleChoiceQuestionAction(
   quizId: string,
   roundId: string,
   formData: FormData
@@ -40,13 +44,26 @@ export async function createMultipleChoiceQuestionAction(
     return { errorKey: "invalidData" as const };
   }
 
-  const media = await readQuestionMedia(formData);
+  const edited = await editedQuestion(
+    quizId,
+    roundId,
+    formData,
+    "multiple_choice"
+  );
+  if (edited === "questionNotFound") return { errorKey: edited };
+
+  const media = await readQuestionMedia(formData, "media", edited?.mediaUrl);
   if (media === "invalidMedia") return { errorKey: media };
+  const storedOptionImages = optionImageKeys(edited?.optionImages);
 
   // One optional image per option (2×2 picture grid on the TV).
   const optionImages: (string | null)[] = [];
   for (let i = 0; i < MULTIPLE_CHOICE_OPTION_COUNT; i += 1) {
-    const image = await readQuestionMedia(formData, `optionImage${i}`);
+    const image = await readQuestionMedia(
+      formData,
+      `optionImage${i}`,
+      storedOptionImages[i] ?? null
+    );
     if (image === "invalidMedia" || (image && image.mediaType !== "image")) {
       return { errorKey: "invalidMedia" as const };
     }
@@ -54,25 +71,23 @@ export async function createMultipleChoiceQuestionAction(
   }
 
   const parentId = formData.get("parentQuestionId");
-  const placement = await placeNewQuestion(
+  const error = await saveQuestion(
     quizId,
     roundId,
-    typeof parentId === "string" && parentId ? parentId : null
+    edited,
+    typeof parentId === "string" && parentId ? parentId : null,
+    "multiple_choice",
+    {
+      questionText: parsed.data.questionText,
+      options: parsed.data.options,
+      correctAnswer: parsed.data.correctIndex,
+      optionImages: optionImages.some(Boolean) ? optionImages : null,
+      ...mediaColumns(media),
+      timeLimitSeconds: parsed.data.timeLimitSeconds,
+      pointsBase: parsed.data.pointsBase,
+    }
   );
-  if (typeof placement === "string") return { errorKey: placement };
-
-  await db.insert(questions).values({
-    roundId,
-    questionType: "multiple_choice",
-    questionText: parsed.data.questionText,
-    options: parsed.data.options,
-    correctAnswer: parsed.data.correctIndex,
-    optionImages: optionImages.some(Boolean) ? optionImages : null,
-    ...placement,
-    ...media,
-    timeLimitSeconds: parsed.data.timeLimitSeconds,
-    pointsBase: parsed.data.pointsBase,
-  });
+  if (error) return { errorKey: error };
 
   const locale = await getLocale();
   redirect({ href: `/admin/quizzes/${quizId}/rounds/${roundId}`, locale });

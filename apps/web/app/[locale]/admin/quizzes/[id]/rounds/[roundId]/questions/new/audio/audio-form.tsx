@@ -10,7 +10,11 @@ import {
 import { checkMediaFile, MEDIA_UPLOAD_KINDS } from "@/lib/media-upload";
 import { namedUploadError, uploadMediaFile } from "@/lib/upload-client";
 import { UploadProgress } from "@/components/admin/upload-progress";
-import { createAudioQuestionAction } from "./actions";
+import { saveAudioQuestionAction } from "./actions";
+import {
+  appendQuestionId,
+  type QuestionEdit,
+} from "@/components/admin/question-edit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -40,9 +44,15 @@ type FormShape = {
 export function AudioForm({
   quizId,
   roundId,
+  edit,
 }: {
   quizId: string;
   roundId: string;
+  // An edit keeps its saved clip unless a new file is picked.
+  edit?: QuestionEdit<FormShape> & {
+    audioKey: string;
+    audioPreviewUrl: string | null;
+  };
 }) {
   const t = useTranslations("AdminNewQuestion");
   const tValidation = useTranslations("Validation");
@@ -55,6 +65,8 @@ export function AudioForm({
     | "audioTooLarge"
     | "audioWrongType"
     | "uploadFailed"
+    | "blockNotFound"
+    | "questionNotFound"
     | "generic"
     | null
   >(null);
@@ -97,7 +109,7 @@ export function AudioForm({
       }
       return { values: {}, errors: fieldErrors };
     },
-    defaultValues: {
+    defaultValues: edit?.values ?? {
       questionText: "",
       acceptableAnswersText: "",
       timeLimitSeconds: 15,
@@ -135,31 +147,40 @@ export function AudioForm({
 
   function onSubmit(values: FormShape) {
     setServerErrorKey(null);
-    if (!audioFile) {
+    if (!audioFile && !edit) {
       setAudioFileError("audioMissing");
       return;
     }
     startTransition(async () => {
-      setUploadProgress(0);
-      const upload = await uploadMediaFile("audio", audioFile, setUploadProgress);
-      setUploadProgress(null);
-      if (!upload.ok) {
-        setServerErrorKey(
-          namedUploadError(upload.errorKey, {
-            missing: "audioMissing",
-            tooLarge: "audioTooLarge",
-            wrongType: "audioWrongType",
-          })
+      let audioKey = edit?.audioKey ?? "";
+      if (audioFile) {
+        setUploadProgress(0);
+        const upload = await uploadMediaFile(
+          "audio",
+          audioFile,
+          setUploadProgress
         );
-        return;
+        setUploadProgress(null);
+        if (!upload.ok) {
+          setServerErrorKey(
+            namedUploadError(upload.errorKey, {
+              missing: "audioMissing",
+              tooLarge: "audioTooLarge",
+              wrongType: "audioWrongType",
+            })
+          );
+          return;
+        }
+        audioKey = upload.key;
       }
       const formData = new FormData();
       formData.set("questionText", values.questionText);
       formData.set("acceptableAnswers", values.acceptableAnswersText);
       formData.set("timeLimitSeconds", String(values.timeLimitSeconds));
       formData.set("pointsBase", String(values.pointsBase));
-      formData.set("audioKey", upload.key);
-      const result = await createAudioQuestionAction(
+      formData.set("audioKey", audioKey);
+      appendQuestionId(formData, edit);
+      const result = await saveAudioQuestionAction(
         quizId,
         roundId,
         formData
@@ -217,6 +238,16 @@ export function AudioForm({
           className="block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-muted file:px-3 file:py-2 file:text-sm file:font-medium file:text-foreground hover:file:bg-muted/80"
         />
         <p className="text-xs text-muted-foreground">{t("audioFileHint")}</p>
+        {edit && !audioFile && (
+          <div className="space-y-1 rounded-md border border-border bg-muted/20 p-3">
+            {edit.audioPreviewUrl && (
+              <audio src={edit.audioPreviewUrl} controls className="w-full" />
+            )}
+            <p className="text-xs text-muted-foreground">
+              {t("audioKeepHint")}
+            </p>
+          </div>
+        )}
 
         {audioFile && fileDurationLabel !== null && (
           <p className="text-xs text-muted-foreground">
@@ -326,7 +357,7 @@ export function AudioForm({
       {uploadProgress !== null && <UploadProgress fraction={uploadProgress} />}
 
       <Button type="submit" size="lg" disabled={isPending}>
-        {isPending ? t("uploading") : t("submit")}
+        {isPending ? t("uploading") : edit ? t("saveChanges") : t("submit")}
       </Button>
     </form>
   );

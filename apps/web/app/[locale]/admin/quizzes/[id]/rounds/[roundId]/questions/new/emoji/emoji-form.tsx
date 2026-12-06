@@ -4,7 +4,11 @@ import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "next-intl";
 import { createEmojiQuestionSchema } from "@/lib/schemas/question";
-import { createEmojiQuestionAction } from "./actions";
+import { saveEmojiQuestionAction } from "./actions";
+import {
+  appendQuestionId,
+  type QuestionEdit,
+} from "@/components/admin/question-edit";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -41,9 +45,11 @@ function answerLines(text: string): string[] {
 export function EmojiForm({
   quizId,
   roundId,
+  edit,
 }: {
   quizId: string;
   roundId: string;
+  edit?: QuestionEdit<FormShape>;
 }) {
   const t = useTranslations("AdminNewQuestion");
   const tValidation = useTranslations("Validation");
@@ -53,6 +59,7 @@ export function EmojiForm({
     | "invalidData"
     | "roundNotFound"
     | "blockNotFound"
+    | "questionNotFound"
     | "generic"
     | null
   >(null);
@@ -83,7 +90,7 @@ export function EmojiForm({
       }
       return { values: {}, errors: fieldErrors };
     },
-    defaultValues: {
+    defaultValues: edit?.values ?? {
       emoji: "",
       acceptableAnswersText: "",
       timeLimitSeconds: 40,
@@ -99,7 +106,8 @@ export function EmojiForm({
       formData.set("acceptableAnswers", values.acceptableAnswersText);
       formData.set("timeLimitSeconds", String(values.timeLimitSeconds));
       formData.set("pointsBase", String(values.pointsBase));
-      const result = await createEmojiQuestionAction(quizId, roundId, formData);
+      appendQuestionId(formData, edit);
+      const result = await saveEmojiQuestionAction(quizId, roundId, formData);
       if (result?.errorKey) setServerErrorKey(result.errorKey);
     });
   }
@@ -183,7 +191,7 @@ export function EmojiForm({
       )}
 
       <Button type="submit" size="lg" disabled={isPending}>
-        {isPending ? t("submitting") : t("submit")}
+        {isPending ? t("submitting") : edit ? t("saveChanges") : t("submit")}
       </Button>
     </form>
   );

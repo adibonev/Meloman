@@ -27,6 +27,24 @@ export async function verifyUploadedMedia(
 export type QuestionMediaKind = "image" | "audio" | "video";
 
 /**
+ * All three media columns, so saving an edit without media also clears
+ * what the question had.
+ */
+export function mediaColumns(
+  media: {
+    mediaUrl: string;
+    mediaType: QuestionMediaKind;
+    mediaBlurPx: number | null;
+  } | null
+) {
+  return {
+    mediaUrl: media?.mediaUrl ?? null,
+    mediaType: media?.mediaType ?? null,
+    mediaBlurPx: media?.mediaBlurPx ?? null,
+  };
+}
+
+/**
  * Optional media of a question form: `mediaKey` + `mediaType` fields, and
  * `mediaBlurPx` for a picture blurred until the reveal. Returns null when
  * the form sent none, the values to store when they check out, or
@@ -34,7 +52,10 @@ export type QuestionMediaKind = "image" | "audio" | "video";
  */
 export async function readQuestionMedia(
   formData: FormData,
-  prefix = "media"
+  prefix = "media",
+  // The key the edited question already has: kept as is, without the
+  // upload checks (older keys predate the signed-upload key format).
+  keepKey: string | null = null
 ): Promise<
   | {
       mediaUrl: string;
@@ -64,7 +85,9 @@ export async function readQuestionMedia(
     }
     mediaBlurPx = px;
   }
-  const error = await verifyUploadedMedia(type, key);
-  if (error || typeof key !== "string") return "invalidMedia";
+  if (typeof key !== "string") return "invalidMedia";
+  if (key !== keepKey && (await verifyUploadedMedia(type, key))) {
+    return "invalidMedia";
+  }
   return { mediaUrl: key, mediaType: type, mediaBlurPx };
 }

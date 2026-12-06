@@ -11,7 +11,7 @@ import {
   decadeFromYear,
   type CreateDecadeQuestionInput,
 } from "@/lib/schemas/question";
-import { createDecadeQuestionAction } from "./actions";
+import { saveDecadeQuestionAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,6 +22,10 @@ import {
   MediaField,
   type QuestionMediaValue,
 } from "@/components/admin/media-field";
+import {
+  appendQuestionId,
+  type QuestionEdit,
+} from "@/components/admin/question-edit";
 
 type ValidationKey =
   | "questionTextMin"
@@ -39,9 +43,11 @@ const fieldClass =
 export function DecadeForm({
   quizId,
   roundId,
+  edit,
 }: {
   quizId: string;
   roundId: string;
+  edit?: QuestionEdit<CreateDecadeQuestionInput>;
 }) {
   const t = useTranslations("AdminNewQuestion");
   const tValidation = useTranslations("Validation");
@@ -52,11 +58,14 @@ export function DecadeForm({
     | "roundNotFound"
     | "invalidMedia"
     | "blockNotFound"
+    | "questionNotFound"
     | "generic"
     | null
   >(null);
   const [isPending, startTransition] = useTransition();
-  const [media, setMedia] = useState<QuestionMediaValue | null>(null);
+  const [media, setMedia] = useState<QuestionMediaValue | null>(
+    edit?.media?.value ?? null
+  );
   const [uploading, setUploading] = useState(false);
 
   const {
@@ -67,7 +76,7 @@ export function DecadeForm({
     formState: { errors },
   } = useForm<CreateDecadeQuestionInput>({
     resolver: zodResolver(createDecadeQuestionSchema),
-    defaultValues: {
+    defaultValues: edit?.values ?? {
       questionText: "",
       correctYear: 1985,
       timeLimitSeconds: 20,
@@ -108,7 +117,8 @@ export function DecadeForm({
       formData.set("timeLimitSeconds", String(data.timeLimitSeconds));
       formData.set("pointsBase", String(data.pointsBase));
       appendMediaField(formData, media);
-      const result = await createDecadeQuestionAction(
+      appendQuestionId(formData, edit);
+      const result = await saveDecadeQuestionAction(
         quizId,
         roundId,
         formData
@@ -216,6 +226,7 @@ export function DecadeForm({
         onBusyChange={setUploading}
         label={t("questionMediaLabel")}
         hint={t("questionMediaHint")}
+        savedPreviewUrl={edit?.media?.previewUrl}
       />
 
       {serverErrorKey && (
@@ -225,7 +236,7 @@ export function DecadeForm({
       )}
 
       <Button type="submit" size="lg" disabled={isPending || uploading}>
-        {isPending ? t("submitting") : t("submit")}
+        {isPending ? t("submitting") : edit ? t("saveChanges") : t("submit")}
       </Button>
     </form>
   );

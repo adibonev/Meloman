@@ -457,7 +457,8 @@
     "addSubQuestion": "+ Sub-question",
     "subQuestionsEmpty": "No sub-questions yet.",
     "wagerBadge": "stake up to {max}",
-    "mediaBadge": "{kind}"
+    "mediaBadge": "{kind}",
+    "editQuestion": "Edit question"
   },
   "AdminNewRound": {
     "title": "New round",
@@ -601,7 +602,8 @@
       "uploadFailed": "Upload to R2 failed. Please try again.",
       "generic": "Something went wrong. Please try again.",
       "invalidMedia": "The file was not uploaded. Upload it again.",
-      "blockNotFound": "Block not found."
+      "blockNotFound": "Block not found.",
+      "questionNotFound": "Question not found."
     },
     "titleEmoji": "New emoji question",
     "titleBlock": "New block of sub-questions",
@@ -617,7 +619,11 @@
     "maxWagerLabel": "Maximum stake (points)",
     "blockTextLabel": "Shared block text",
     "blockHint": "A block groups sub-questions, e.g. \"Question 6: guess the film from the picture\". It is not played itself: its sub-questions play one after another, each with its own time and points.",
-    "subQuestionFor": "Sub-question {index} of: {block}"
+    "subQuestionFor": "Sub-question {index} of: {block}",
+    "titleEdit": "Edit question",
+    "saveChanges": "Save changes",
+    "audioKeepHint": "The current clip stays unless you pick a new file.",
+    "editAnswersWarning": "This question already has {count, plural, one {# answer} other {# answers}} from a game. Editing does not rescore them."
   },
   "SpotifySearch": {
     "label": "Search Spotify",

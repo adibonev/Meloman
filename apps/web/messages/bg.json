@@ -457,7 +457,8 @@
     "addSubQuestion": "+ Подвъпрос",
     "subQuestionsEmpty": "Още няма подвъпроси.",
     "wagerBadge": "залог до {max}",
-    "mediaBadge": "{kind}"
+    "mediaBadge": "{kind}",
+    "editQuestion": "Редактирай въпроса"
   },
   "AdminNewRound": {
     "title": "Нов рунд",
@@ -601,7 +602,8 @@
       "uploadFailed": "Качването в R2 не успя. Опитай отново.",
       "generic": "Нещо се обърка. Опитай отново.",
       "invalidMedia": "Файлът не е качен успешно. Качи го отново.",
-      "blockNotFound": "Блокът не е намерен."
+      "blockNotFound": "Блокът не е намерен.",
+      "questionNotFound": "Въпросът не е намерен."
     },
     "titleEmoji": "Нов въпрос с емоджита",
     "titleBlock": "Нов блок с подвъпроси",
@@ -617,7 +619,11 @@
     "maxWagerLabel": "Максимален залог (точки)",
     "blockTextLabel": "Общ текст на блока",
     "blockHint": "Блокът събира подвъпроси, напр. „Въпрос 6: Познай филма по снимката“. Самият той не се играе: подвъпросите му се играят един след друг, всеки със свое време и точки.",
-    "subQuestionFor": "Подвъпрос {index} към: {block}"
+    "subQuestionFor": "Подвъпрос {index} към: {block}",
+    "titleEdit": "Редакция на въпрос",
+    "saveChanges": "Запази промените",
+    "audioKeepHint": "Сегашният откъс остава, ако не избереш нов файл.",
+    "editAnswersWarning": "Този въпрос вече има {count, plural, one {# отговор} other {# отговора}} от игра. Промяната не преизчислява точките им."
   },
   "SpotifySearch": {
     "label": "Търси в Spotify",

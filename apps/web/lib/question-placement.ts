@@ -88,6 +88,81 @@ export async function placeNewQuestion(
   };
 }
 
+type QuestionType = (typeof questions.$inferInsert)["questionType"];
+
+/** What a question form stores, apart from where the question sits. */
+export type QuestionContent = Omit<
+  typeof questions.$inferInsert,
+  "id" | "roundId" | "questionType" | "orderIndex" | "parentQuestionId" | "subIndex"
+>;
+
+export type EditedQuestion = {
+  id: string;
+  mediaUrl: string | null;
+  optionImages: unknown;
+};
+
+/**
+ * The question a form edits (its `questionId` field), checked to be of
+ * this type in this round of a quiz that isn't deleted. Null when the
+ * form makes a new question.
+ */
+export async function editedQuestion(
+  quizId: string,
+  roundId: string,
+  formData: FormData,
+  type: QuestionType
+): Promise<EditedQuestion | null | "questionNotFound"> {
+  const id = formData.get("questionId");
+  if (!id) return null;
+  if (typeof id !== "string" || !UUID.test(id)) return "questionNotFound";
+  const [row] = await db
+    .select({
+      id: questions.id,
+      mediaUrl: questions.mediaUrl,
+      optionImages: questions.optionImages,
+    })
+    .from(questions)
+    .innerJoin(rounds, eq(rounds.id, questions.roundId))
+    .innerJoin(quizzes, eq(quizzes.id, rounds.quizId))
+    .where(
+      and(
+        eq(questions.id, id),
+        eq(questions.questionType, type),
+        eq(rounds.id, roundId),
+        eq(rounds.quizId, quizId),
+        isNull(quizzes.deletedAt)
+      )
+    )
+    .limit(1);
+  return row ?? "questionNotFound";
+}
+
+/**
+ * Stores a question form: updates the edited question in place (it keeps
+ * its type and position), or adds a new one at the end of the round or,
+ * with `parentId`, of that block.
+ */
+export async function saveQuestion(
+  quizId: string,
+  roundId: string,
+  edited: EditedQuestion | null,
+  parentId: string | null,
+  type: QuestionType,
+  content: QuestionContent
+): Promise<"roundNotFound" | "blockNotFound" | null> {
+  if (edited) {
+    await db.update(questions).set(content).where(eq(questions.id, edited.id));
+    return null;
+  }
+  const placement = await placeNewQuestion(quizId, roundId, parentId);
+  if (typeof placement === "string") return placement;
+  await db
+    .insert(questions)
+    .values({ roundId, questionType: type, ...placement, ...content });
+  return null;
+}
+
 /** The `isWager` + `maxWager` fields of a question form. */
 export function readWagerSettings(formData: FormData): WagerSettings | null {
   const parsed = wagerSettingsSchema.safeParse({

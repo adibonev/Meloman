@@ -13,9 +13,30 @@ jobs:
     # install browsers on.
     runs-on: ubuntu-24.04
 
+    # Throwaway Postgres for E2E. The app talks to it over Neon's HTTP
+    # protocol via local-neon-http-proxy (started below), so the Neon
+    # driver path is the same as in production.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: meloman_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d meloman_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     env:
       AUTH_SECRET: ci-auth-secret-not-for-production
       DATABASE_URL: postgresql://postgres:postgres@localhost:5432/meloman_ci
+      # Read by packages/db/client.ts; routes Neon HTTP queries to the
+      # local proxy instead of *.neon.tech. Set only here.
+      NEON_FETCH_ENDPOINT: http://localhost:4444/sql
       NEXT_PUBLIC_PUSHER_KEY: ci-pusher-key
       NEXT_PUBLIC_PUSHER_CLUSTER: eu
       PUSHER_APP_ID: ci-pusher-app-id
@@ -58,6 +79,26 @@ jobs:
 
       - name: Install Playwright browsers
         run: pnpm --filter @meloman/web exec playwright install --with-deps chromium
+
+      - name: Start Neon HTTP proxy
+        run: |
+          docker run -d --name neon-proxy             --network ${{ job.services.postgres.network }}             -p 4444:4444             -e PG_CONNECTION_STRING=postgres://postgres:postgres@postgres:5432/meloman_ci             ghcr.io/timowilhelm/local-neon-http-proxy:main
+
+      # drizzle-kit migrate can't be used here: with only
+      # @neondatabase/serverless installed it connects over WebSockets,
+      # which a plain Postgres doesn't speak. The SQL files are plain
+      # Postgres, so apply them in order with psql.
+      - name: Apply DB migrations
+        run: |
+          for f in packages/db/migrations/*.sql; do
+            echo "Applying $f"
+            psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -q -f "$f"
+          done
+
+      - name: Check Neon HTTP proxy
+        run: |
+          curl -sSf --retry 15 --retry-delay 2 --retry-all-errors             -X POST "$NEON_FETCH_ENDPOINT"             -H "Neon-Connection-String: $DATABASE_URL"             -H "Content-Type: application/json"             -d '{"query":"select count(*) from users","params":[]}'
+          echo
 
       - name: E2E tests
         run: pnpm --filter @meloman/web test:e2e

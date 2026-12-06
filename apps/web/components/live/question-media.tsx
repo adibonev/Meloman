@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { AudioClipPlayer } from "@/components/live/audio-clip-player";
 import { VideoClipPlayer } from "@/components/live/video-clip-player";
+import { blurUntilRevealStyle } from "@/lib/live-quiz/question-media";
 import { mediaSrc } from "@/lib/media-preload";
 
 export type QuestionMediaProps = {
@@ -11,6 +12,9 @@ export type QuestionMediaProps = {
   signedUrl: string;
   questionId: string;
   active: boolean;
+  // Pictures with a blur stay blurred until the reveal.
+  reveal: boolean;
+  blurPx: number | null;
   endsAtMs: number | null;
   serverNowMs: number;
   alt: string;
@@ -33,6 +37,8 @@ export function QuestionMedia(props: QuestionMediaProps) {
         signedUrl={props.signedUrl}
         alt={props.alt}
         className="max-h-[50vh] w-auto max-w-full rounded-md object-contain"
+        blurPx={props.blurPx}
+        reveal={props.reveal}
       />
     );
   }
@@ -77,15 +83,31 @@ export function PreloadedImage({
   signedUrl,
   alt,
   className,
+  blurPx = null,
+  reveal = false,
 }: {
   mediaKey: string;
   signedUrl: string;
   alt: string;
   className?: string;
+  blurPx?: number | null;
+  reveal?: boolean;
 }) {
   const [src] = useState(() => mediaSrc(mediaKey, signedUrl));
-  return (
+  const img = (
     // eslint-disable-next-line @next/next/no-img-element -- signed R2 URL or blob
-    <img src={src} alt={alt} className={className} draggable={false} />
+    <img
+      src={src}
+      alt={alt}
+      className={className}
+      style={blurUntilRevealStyle(blurPx, reveal)}
+      draggable={false}
+    />
+  );
+  // The clipping frame keeps the blurred, slightly enlarged edges inside.
+  return blurPx ? (
+    <div className="flex justify-center overflow-hidden rounded-md">{img}</div>
+  ) : (
+    img
   );
 }

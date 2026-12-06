@@ -210,6 +210,7 @@ export function DecadeForm({
 
       <MediaField
         kinds={["video", "audio", "image"]}
+        allowBlur
         value={media}
         onChange={setMedia}
         onBusyChange={setUploading}

@@ -1,28 +1,9 @@
 "use client";
 
-import { DECADE_MAX, DECADE_MIN_YEAR } from "@/lib/schemas/question";
+import { CENTURIES, CENTURY_STYLES, DECADES } from "@/components/live/decades";
 
-// 1900s … the current decade, grouped by century: one row per century
-// ("19.." with 00–90, "20.." with 00–20), each century in its own color,
-// so a phone fits all decades as two rows of big buttons.
-const DECADES = Array.from(
-  { length: (DECADE_MAX - DECADE_MIN_YEAR) / 10 + 1 },
-  (_, index) => DECADE_MIN_YEAR + index * 10
-);
-const CENTURIES = [...new Set(DECADES.map((d) => Math.floor(d / 100)))];
-
-const CENTURY_STYLES = [
-  {
-    label: "text-amber-300",
-    idle: "border-amber-400/40 text-amber-200",
-    picked: "border-amber-300 bg-amber-300 text-black",
-  },
-  {
-    label: "text-sky-300",
-    idle: "border-sky-400/40 text-sky-200",
-    picked: "border-sky-300 bg-sky-300 text-black",
-  },
-];
+// One row per century ("19.." with 00–90, "20.." with 00–20), each in its
+// own color, so a phone fits all decades as two rows of big buttons.
 
 export function DecadeTimeline({
   value,

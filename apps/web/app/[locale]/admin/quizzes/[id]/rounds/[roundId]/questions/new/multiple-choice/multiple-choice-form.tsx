@@ -229,6 +229,7 @@ export function MultipleChoiceForm({
 
       <MediaField
         kinds={["image", "audio", "video"]}
+        allowBlur
         value={media}
         onChange={setMedia}
         onBusyChange={onBusyChange}

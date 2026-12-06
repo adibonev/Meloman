@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import {
   checkMediaFile,
   MEDIA_UPLOAD_KINDS,
@@ -14,7 +15,12 @@ import { UploadProgress } from "@/components/admin/upload-progress";
 
 export type QuestionMediaKind = "image" | "audio" | "video";
 
-export type QuestionMediaValue = { key: string; type: QuestionMediaKind };
+export type QuestionMediaValue = {
+  key: string;
+  type: QuestionMediaKind;
+  // Pictures only: blurred on the TV and phones until the reveal.
+  blurPx?: number | null;
+};
 
 function kindOfFile(
   file: File,
@@ -42,6 +48,7 @@ export function MediaField({
   label,
   hint,
   onBusyChange,
+  allowBlur = false,
 }: {
   kinds: readonly QuestionMediaKind[];
   value: QuestionMediaValue | null;
@@ -49,6 +56,8 @@ export function MediaField({
   label?: string;
   hint?: string;
   onBusyChange?: (busy: boolean) => void;
+  // Offer "blur until the reveal" once a picture is attached.
+  allowBlur?: boolean;
 }) {
   const t = useTranslations("AdminMedia");
   const inputId = useId();
@@ -132,6 +141,27 @@ export function MediaField({
           {previewUrl && value.type === "video" && (
             <video src={previewUrl} controls className="max-h-56 rounded-md" />
           )}
+          {allowBlur && value.type === "image" && (
+            <label className="flex items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={Boolean(value.blurPx)}
+                onChange={(event) =>
+                  onChange({
+                    ...value,
+                    blurPx: event.target.checked ? IMAGE_BLUR_DEFAULT_PX : null,
+                  })
+                }
+              />
+              <span>
+                {t("blurLabel")}
+                <span className="block text-xs text-muted-foreground">
+                  {t("blurHint")}
+                </span>
+              </span>
+            </label>
+          )}
           <div className="flex items-center justify-between gap-2">
             <span className="text-xs text-muted-foreground">
               {t("attached", { kind: t(`kinds.${value.type}`) })}
@@ -173,4 +203,7 @@ export function appendMediaField(
   if (!value) return;
   formData.set(`${prefix}Key`, value.key);
   formData.set(`${prefix}Type`, value.type);
+  if (value.type === "image" && value.blurPx) {
+    formData.set(`${prefix}BlurPx`, String(value.blurPx));
+  }
 }

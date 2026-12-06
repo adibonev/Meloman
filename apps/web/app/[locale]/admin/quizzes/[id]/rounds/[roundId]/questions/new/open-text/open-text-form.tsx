@@ -223,6 +223,7 @@ export function OpenTextForm({
 
       <MediaField
         kinds={["image", "audio", "video"]}
+        allowBlur
         value={media}
         onChange={setMedia}
         onBusyChange={setUploading}

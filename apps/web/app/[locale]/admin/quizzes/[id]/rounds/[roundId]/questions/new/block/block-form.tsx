@@ -88,6 +88,7 @@ export function BlockForm({
 
       <MediaField
         kinds={["image", "audio", "video"]}
+        allowBlur
         value={media}
         onChange={setMedia}
         onBusyChange={setUploading}

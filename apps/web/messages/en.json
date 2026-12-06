@@ -1113,6 +1113,8 @@
     "progress": "Uploading file: {percent}%"
   },
   "AdminMedia": {
+    "blurLabel": "Blur the picture until the reveal",
+    "blurHint": "TV and phones show it blurred; it clears at the reveal.",
     "label": "Media (optional)",
     "limit": "{kind} up to {mb} MB",
     "attached": "Uploaded: {kind}",

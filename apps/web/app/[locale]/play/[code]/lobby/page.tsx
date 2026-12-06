@@ -252,7 +252,11 @@ export default async function PlayLobbyPage({
     : null;
   const questionImage =
     extras?.media?.kind === "image"
-      ? { key: extras.media.key, signedUrl: extras.media.signedUrl }
+      ? {
+          key: extras.media.key,
+          signedUrl: extras.media.signedUrl,
+          blurPx: extras.media.blurPx,
+        }
       : null;
 
   // Player is eliminated iff a per-round cutoff has flipped them to

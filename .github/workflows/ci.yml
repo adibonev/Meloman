@@ -9,7 +9,9 @@ on:
 jobs:
   web:
     name: Web checks
-    runs-on: ubuntu-latest
+    # Pinned: ubuntu-latest moved to 26.04, which Playwright 1.59 can't
+    # install browsers on.
+    runs-on: ubuntu-24.04
 
     env:
       AUTH_SECRET: ci-auth-secret-not-for-production

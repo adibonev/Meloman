@@ -1,17 +1,17 @@
 "use server";
 
 import { getLocale } from "next-intl/server";
-import { db } from "@meloman/db";
-import { questions } from "@meloman/db/schema";
 import { redirect } from "@/i18n/navigation";
 import {
-  placeNewQuestion,
+  editedQuestion,
   questionAdminError,
+  saveQuestion,
 } from "@/lib/question-placement";
-import { readQuestionMedia } from "@/lib/uploaded-media";
+import { mediaColumns, readQuestionMedia } from "@/lib/uploaded-media";
 import { createDecadeQuestionSchema } from "@/lib/schemas/question";
 
-export async function createDecadeQuestionAction(
+/** Adds a decade question, or with `questionId` saves an edit of one. */
+export async function saveDecadeQuestionAction(
   quizId: string,
   roundId: string,
   formData: FormData
@@ -29,25 +29,23 @@ export async function createDecadeQuestionAction(
     return { errorKey: "invalidData" as const };
   }
 
-  const media = await readQuestionMedia(formData);
-  if (media === "invalidMedia") return { errorKey: media };
+  const edited = await editedQuestion(quizId, roundId, formData, "decade");
+  if (edited === "questionNotFound") return { errorKey: edited };
 
-  const placement = await placeNewQuestion(quizId, roundId, null);
-  if (typeof placement === "string") return { errorKey: placement };
+  const media = await readQuestionMedia(formData, "media", edited?.mediaUrl);
+  if (media === "invalidMedia") return { errorKey: media };
 
   // Store the year as a plain integer in correctAnswer. The decade is derived
   // at scoring time so we don't carry redundant data.
-  await db.insert(questions).values({
-    roundId,
-    questionType: "decade",
+  const error = await saveQuestion(quizId, roundId, edited, null, "decade", {
     questionText: parsed.data.questionText,
     correctAnswer: parsed.data.correctYear,
     acceptableAnswers: null,
-    ...placement,
-    ...media,
+    ...mediaColumns(media),
     timeLimitSeconds: parsed.data.timeLimitSeconds,
     pointsBase: parsed.data.pointsBase,
   });
+  if (error) return { errorKey: error };
 
   const locale = await getLocale();
   redirect({ href: `/admin/quizzes/${quizId}/rounds/${roundId}`, locale });

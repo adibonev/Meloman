@@ -6,7 +6,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import type { z } from "zod";
 import { createBlockQuestionSchema } from "@/lib/schemas/question";
-import { createBlockQuestionAction } from "./actions";
+import { saveBlockQuestionAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import {
@@ -14,6 +14,10 @@ import {
   MediaField,
   type QuestionMediaValue,
 } from "@/components/admin/media-field";
+import {
+  appendQuestionId,
+  type QuestionEdit,
+} from "@/components/admin/question-edit";
 
 type FormShape = z.infer<typeof createBlockQuestionSchema>;
 
@@ -23,9 +27,11 @@ const fieldClass =
 export function BlockForm({
   quizId,
   roundId,
+  edit,
 }: {
   quizId: string;
   roundId: string;
+  edit?: QuestionEdit<FormShape>;
 }) {
   const t = useTranslations("AdminNewQuestion");
   const tValidation = useTranslations("Validation");
@@ -36,11 +42,14 @@ export function BlockForm({
     | "roundNotFound"
     | "invalidMedia"
     | "blockNotFound"
+    | "questionNotFound"
     | "generic"
     | null
   >(null);
   const [isPending, startTransition] = useTransition();
-  const [media, setMedia] = useState<QuestionMediaValue | null>(null);
+  const [media, setMedia] = useState<QuestionMediaValue | null>(
+    edit?.media?.value ?? null
+  );
   const [uploading, setUploading] = useState(false);
 
   const {
@@ -49,7 +58,7 @@ export function BlockForm({
     formState: { errors },
   } = useForm<FormShape>({
     resolver: zodResolver(createBlockQuestionSchema),
-    defaultValues: { questionText: "" },
+    defaultValues: edit?.values ?? { questionText: "" },
   });
 
   function onSubmit(values: FormShape) {
@@ -58,7 +67,8 @@ export function BlockForm({
       const formData = new FormData();
       formData.set("questionText", values.questionText);
       appendMediaField(formData, media);
-      const result = await createBlockQuestionAction(quizId, roundId, formData);
+      appendQuestionId(formData, edit);
+      const result = await saveBlockQuestionAction(quizId, roundId, formData);
       if (result?.errorKey) setServerErrorKey(result.errorKey);
     });
   }
@@ -93,6 +103,7 @@ export function BlockForm({
         onChange={setMedia}
         onBusyChange={setUploading}
         label={t("questionMediaLabel")}
+        savedPreviewUrl={edit?.media?.previewUrl}
       />
 
       {serverErrorKey && (
@@ -102,7 +113,7 @@ export function BlockForm({
       )}
 
       <Button type="submit" size="lg" disabled={isPending || uploading}>
-        {isPending ? t("submitting") : t("submit")}
+        {isPending ? t("submitting") : edit ? t("saveChanges") : t("submit")}
       </Button>
     </form>
   );

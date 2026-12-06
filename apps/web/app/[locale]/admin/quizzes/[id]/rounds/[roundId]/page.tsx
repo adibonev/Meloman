@@ -8,6 +8,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { EditRoundForm } from "./edit-form";
 import { GuestVideoForm } from "./guest-video-form";
 import { QuestionRowActions } from "./question-row-actions";
+import { isEditableQuestionType } from "@/components/admin/question-edit";
 import { QuestionTranslationEditor } from "./question-translation-editor";
 
 export default async function AdminRoundDetailPage({
@@ -101,6 +102,11 @@ export default async function AdminRoundDetailPage({
           questionId={question.id}
           canMoveUp={canMoveUp}
           canMoveDown={canMoveDown}
+          editHref={
+            isEditableQuestionType(question.questionType)
+              ? `/admin/quizzes/${quiz.id}/rounds/${round.id}/questions/${question.id}/edit`
+              : null
+          }
         />
       </div>
       {question.questionType !== "block" && (

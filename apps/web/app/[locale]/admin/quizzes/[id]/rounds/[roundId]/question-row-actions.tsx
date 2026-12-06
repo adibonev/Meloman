@@ -2,7 +2,8 @@
 
 import { useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Link } from "@/i18n/navigation";
 import {
   deleteQuestionAction,
   moveQuestionAction,
@@ -14,12 +15,15 @@ export function QuestionRowActions({
   questionId,
   canMoveUp,
   canMoveDown,
+  editHref = null,
 }: {
   quizId: string;
   roundId: string;
   questionId: string;
   canMoveUp: boolean;
   canMoveDown: boolean;
+  // Null for question types that can't be edited.
+  editHref?: string | null;
 }) {
   const t = useTranslations("AdminEditRound");
   const [isPending, startTransition] = useTransition();
@@ -39,6 +43,16 @@ export function QuestionRowActions({
 
   return (
     <div className="flex items-center gap-1">
+      {editHref && (
+        <Link
+          href={editHref}
+          aria-label={t("editQuestion")}
+          title={t("editQuestion")}
+          className={buttonVariants({ variant: "outline", size: "icon-xs" })}
+        >
+          ✎
+        </Link>
+      )}
       <Button
         type="button"
         variant="outline"

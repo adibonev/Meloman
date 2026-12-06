@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { useForm } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useTranslations } from "next-intl";
 import {
@@ -9,7 +9,7 @@ import {
   createMultipleChoiceQuestionSchema,
   type CreateMultipleChoiceQuestionInput,
 } from "@/lib/schemas/question";
-import { createMultipleChoiceQuestionAction } from "./actions";
+import { saveMultipleChoiceQuestionAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -20,6 +20,11 @@ import {
   MediaField,
   type QuestionMediaValue,
 } from "@/components/admin/media-field";
+import {
+  appendQuestionId,
+  type QuestionEdit,
+  type SavedMedia,
+} from "@/components/admin/question-edit";
 
 type ValidationKey =
   | "questionTextMin"
@@ -41,6 +46,7 @@ export function MultipleChoiceForm({
   parentQuestionId = null,
   defaultTimeLimitSeconds = 20,
   defaultPointsBase = 1,
+  edit,
 }: {
   quizId: string;
   roundId: string;
@@ -48,6 +54,9 @@ export function MultipleChoiceForm({
   parentQuestionId?: string | null;
   defaultTimeLimitSeconds?: number;
   defaultPointsBase?: number;
+  edit?: QuestionEdit<CreateMultipleChoiceQuestionInput> & {
+    optionImages: SavedMedia[];
+  };
 }) {
   const t = useTranslations("AdminNewQuestion");
   const tValidation = useTranslations("Validation");
@@ -58,33 +67,45 @@ export function MultipleChoiceForm({
     | "roundNotFound"
     | "invalidMedia"
     | "blockNotFound"
+    | "questionNotFound"
     | "generic"
     | null
   >(null);
   const [isPending, startTransition] = useTransition();
-  const [media, setMedia] = useState<QuestionMediaValue | null>(null);
+  const [media, setMedia] = useState<QuestionMediaValue | null>(
+    edit?.media?.value ?? null
+  );
   const [optionImages, setOptionImages] = useState<
     (QuestionMediaValue | null)[]
-  >([null, null, null, null]);
+  >(
+    edit
+      ? edit.optionImages.map((image) => image?.value ?? null)
+      : [null, null, null, null]
+  );
   // Count of uploads in flight; several fields can upload at once.
   const [uploads, setUploads] = useState(0);
   const onBusyChange = (busy: boolean) =>
     setUploads((count) => count + (busy ? 1 : -1));
 
   const {
+    control,
     register,
     handleSubmit,
     setValue,
     formState: { errors },
   } = useForm<CreateMultipleChoiceQuestionInput>({
     resolver: zodResolver(createMultipleChoiceQuestionSchema),
-    defaultValues: {
+    defaultValues: edit?.values ?? {
       options: ["", "", "", ""],
       correctIndex: 0,
       timeLimitSeconds: defaultTimeLimitSeconds,
       pointsBase: defaultPointsBase,
     },
   });
+
+  // The radios hold "0".."3" while the value starts as a number, so they
+  // are checked from the value itself rather than by RHF's string match.
+  const correctIndex = Number(useWatch({ control, name: "correctIndex" }));
 
   function handleSpotifyPick(track: SpotifyTrack) {
     // Prefill the question text and Option A with the artist (the most likely
@@ -110,7 +131,8 @@ export function MultipleChoiceForm({
       if (parentQuestionId) {
         formData.set("parentQuestionId", parentQuestionId);
       }
-      const result = await createMultipleChoiceQuestionAction(
+      appendQuestionId(formData, edit);
+      const result = await saveMultipleChoiceQuestionAction(
         quizId,
         roundId,
         formData
@@ -158,6 +180,7 @@ export function MultipleChoiceForm({
                 type="radio"
                 id={`correct-${i}`}
                 value={i}
+                checked={correctIndex === i}
                 {...register("correctIndex")}
                 className="size-4 cursor-pointer"
               />
@@ -182,6 +205,7 @@ export function MultipleChoiceForm({
                 label={t("optionImageLabel", {
                   letter: String.fromCharCode(65 + i),
                 })}
+                savedPreviewUrl={edit?.optionImages[i]?.previewUrl}
               />
               {errors.options?.[i]?.message && (
                 <p className="text-xs text-destructive">
@@ -235,6 +259,7 @@ export function MultipleChoiceForm({
         onBusyChange={onBusyChange}
         label={t("questionMediaLabel")}
         hint={t("questionMediaHint")}
+        savedPreviewUrl={edit?.media?.previewUrl}
       />
 
       {serverErrorKey && (
@@ -244,7 +269,7 @@ export function MultipleChoiceForm({
       )}
 
       <Button type="submit" size="lg" disabled={isPending || uploads > 0}>
-        {isPending ? t("submitting") : t("submit")}
+        {isPending ? t("submitting") : edit ? t("saveChanges") : t("submit")}
       </Button>
     </form>
   );

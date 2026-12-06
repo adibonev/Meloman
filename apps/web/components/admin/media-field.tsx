@@ -49,6 +49,7 @@ export function MediaField({
   hint,
   onBusyChange,
   allowBlur = false,
+  savedPreviewUrl = null,
 }: {
   kinds: readonly QuestionMediaKind[];
   value: QuestionMediaValue | null;
@@ -58,6 +59,8 @@ export function MediaField({
   onBusyChange?: (busy: boolean) => void;
   // Offer "blur until the reveal" once a picture is attached.
   allowBlur?: boolean;
+  // Signed URL of the media a saved question already has, for its preview.
+  savedPreviewUrl?: string | null;
 }) {
   const t = useTranslations("AdminMedia");
   const inputId = useId();
@@ -112,6 +115,8 @@ export function MediaField({
     onChange(null);
   }
 
+  const shownPreview = previewUrl ?? savedPreviewUrl;
+
   const limits = kinds
     .map((kind) =>
       t("limit", {
@@ -127,19 +132,19 @@ export function MediaField({
 
       {value ? (
         <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3">
-          {previewUrl && value.type === "image" && (
-            // eslint-disable-next-line @next/next/no-img-element -- local blob preview
+          {shownPreview && value.type === "image" && (
+            // eslint-disable-next-line @next/next/no-img-element -- blob or signed URL
             <img
-              src={previewUrl}
+              src={shownPreview}
               alt=""
               className="max-h-48 rounded-md object-contain"
             />
           )}
-          {previewUrl && value.type === "audio" && (
-            <audio src={previewUrl} controls className="w-full" />
+          {shownPreview && value.type === "audio" && (
+            <audio src={shownPreview} controls className="w-full" />
           )}
-          {previewUrl && value.type === "video" && (
-            <video src={previewUrl} controls className="max-h-56 rounded-md" />
+          {shownPreview && value.type === "video" && (
+            <video src={shownPreview} controls className="max-h-56 rounded-md" />
           )}
           {allowBlur && value.type === "image" && (
             <label className="flex items-start gap-2 text-sm">

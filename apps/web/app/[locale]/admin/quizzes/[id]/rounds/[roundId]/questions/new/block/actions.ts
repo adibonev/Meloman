@@ -1,17 +1,17 @@
 "use server";
 
 import { getLocale } from "next-intl/server";
-import { db } from "@meloman/db";
-import { questions } from "@meloman/db/schema";
 import { redirect } from "@/i18n/navigation";
 import {
-  placeNewQuestion,
+  editedQuestion,
   questionAdminError,
+  saveQuestion,
 } from "@/lib/question-placement";
-import { readQuestionMedia } from "@/lib/uploaded-media";
+import { mediaColumns, readQuestionMedia } from "@/lib/uploaded-media";
 import { createBlockQuestionSchema } from "@/lib/schemas/question";
 
-export async function createBlockQuestionAction(
+/** Adds a block, or with `questionId` saves an edit of one. */
+export async function saveBlockQuestionAction(
   quizId: string,
   roundId: string,
   formData: FormData
@@ -24,23 +24,21 @@ export async function createBlockQuestionAction(
   });
   if (!parsed.success) return { errorKey: "invalidData" as const };
 
-  const media = await readQuestionMedia(formData);
-  if (media === "invalidMedia") return { errorKey: media };
+  const edited = await editedQuestion(quizId, roundId, formData, "block");
+  if (edited === "questionNotFound") return { errorKey: edited };
 
-  const placement = await placeNewQuestion(quizId, roundId, null);
-  if (typeof placement === "string") return { errorKey: placement };
+  const media = await readQuestionMedia(formData, "media", edited?.mediaUrl);
+  if (media === "invalidMedia") return { errorKey: media };
 
   // A block is never answered, but correct_answer is NOT NULL (and a JS
   // null may reach Postgres as SQL NULL), so it holds an empty string.
   // Timer and points live on its sub-questions.
-  await db.insert(questions).values({
-    roundId,
-    questionType: "block",
+  const error = await saveQuestion(quizId, roundId, edited, null, "block", {
     questionText: parsed.data.questionText,
     correctAnswer: "",
-    ...placement,
-    ...media,
+    ...mediaColumns(media),
   });
+  if (error) return { errorKey: error };
 
   const locale = await getLocale();
   redirect({ href: `/admin/quizzes/${quizId}/rounds/${roundId}`, locale });

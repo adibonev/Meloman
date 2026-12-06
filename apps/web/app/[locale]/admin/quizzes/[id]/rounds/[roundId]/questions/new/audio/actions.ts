@@ -1,35 +1,38 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
-import { db } from "@meloman/db";
-import { questions, quizzes, rounds } from "@meloman/db/schema";
-import { auth } from "@/auth";
 import { redirect } from "@/i18n/navigation";
+import {
+  editedQuestion,
+  questionAdminError,
+  saveQuestion,
+} from "@/lib/question-placement";
 import { createAudioQuestionMetadataSchema } from "@/lib/schemas/question";
 import { verifyUploadedMedia } from "@/lib/uploaded-media";
 
-export async function createAudioQuestionAction(
+/** Adds an audio question, or with `questionId` saves an edit of one. */
+export async function saveAudioQuestionAction(
   quizId: string,
   roundId: string,
   formData: FormData
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return { errorKey: "unauthorized" as const };
-  }
-  if (session.user.role !== "admin" && session.user.role !== "super_admin") {
-    return { errorKey: "forbidden" as const };
-  }
+  const adminError = await questionAdminError();
+  if (adminError) return { errorKey: adminError };
+
+  const edited = await editedQuestion(quizId, roundId, formData, "audio");
+  if (edited === "questionNotFound") return { errorKey: edited };
 
   // The browser already uploaded the clip to R2 (see lib/upload-client.ts)
-  // and sends only its key.
+  // and sends only its key. An edit that keeps its clip sends the old key.
   const key = formData.get("audioKey");
-  const mediaError = await verifyUploadedMedia("audio", key);
-  if (mediaError === "mediaTooLarge") {
-    return { errorKey: "audioTooLarge" as const };
+  if (!edited || key !== edited.mediaUrl) {
+    const mediaError = await verifyUploadedMedia("audio", key);
+    if (mediaError === "mediaTooLarge") {
+      return { errorKey: "audioTooLarge" as const };
+    }
+    if (mediaError) return { errorKey: "audioMissing" as const };
   }
-  if (mediaError || typeof key !== "string") {
+  if (typeof key !== "string" || !key) {
     return { errorKey: "audioMissing" as const };
   }
 
@@ -49,43 +52,17 @@ export async function createAudioQuestionAction(
     return { errorKey: "invalidData" as const };
   }
 
-  const [parent] = await db
-    .select({ roundId: rounds.id })
-    .from(rounds)
-    .innerJoin(quizzes, eq(quizzes.id, rounds.quizId))
-    .where(
-      and(
-        eq(rounds.id, roundId),
-        eq(rounds.quizId, quizId),
-        isNull(quizzes.deletedAt)
-      )
-    )
-    .limit(1);
-
-  if (!parent) {
-    return { errorKey: "roundNotFound" as const };
-  }
-
-  const [{ maxOrder }] = await db
-    .select({ maxOrder: sql<number | null>`max(${questions.orderIndex})` })
-    .from(questions)
-    .where(eq(questions.roundId, roundId));
-
-  const nextOrder = maxOrder === null ? 0 : maxOrder + 1;
-
-  await db.insert(questions).values({
-    roundId,
-    questionType: "audio",
+  const error = await saveQuestion(quizId, roundId, edited, null, "audio", {
     questionText: parsed.data.questionText,
     correctAnswer: parsed.data.acceptableAnswers[0],
     acceptableAnswers: parsed.data.acceptableAnswers,
     mediaUrl: key,
     mediaType: "audio",
     mediaSource: "Other",
-    orderIndex: nextOrder,
     timeLimitSeconds: parsed.data.timeLimitSeconds,
     pointsBase: parsed.data.pointsBase,
   });
+  if (error) return { errorKey: error };
 
   const locale = await getLocale();
   redirect({ href: `/admin/quizzes/${quizId}/rounds/${roundId}`, locale });

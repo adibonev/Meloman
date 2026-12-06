@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import { createOpenTextQuestionAction } from "./actions";
+import { saveOpenTextQuestionAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,6 +21,10 @@ import {
   WagerFields,
   type WagerFieldsValue,
 } from "@/components/admin/wager-fields";
+import {
+  appendQuestionId,
+  type QuestionEdit,
+} from "@/components/admin/question-edit";
 
 type ValidationKey =
   | "questionTextMin"
@@ -49,9 +53,11 @@ type FormShape = {
 export function OpenTextForm({
   quizId,
   roundId,
+  edit,
 }: {
   quizId: string;
   roundId: string;
+  edit?: QuestionEdit<FormShape> & { wager: WagerFieldsValue };
 }) {
   const t = useTranslations("AdminNewQuestion");
   const tValidation = useTranslations("Validation");
@@ -62,16 +68,18 @@ export function OpenTextForm({
     | "roundNotFound"
     | "invalidMedia"
     | "blockNotFound"
+    | "questionNotFound"
     | "generic"
     | null
   >(null);
   const [isPending, startTransition] = useTransition();
-  const [media, setMedia] = useState<QuestionMediaValue | null>(null);
+  const [media, setMedia] = useState<QuestionMediaValue | null>(
+    edit?.media?.value ?? null
+  );
   const [uploading, setUploading] = useState(false);
-  const [wager, setWager] = useState<WagerFieldsValue>({
-    isWager: false,
-    maxWager: DEFAULT_MAX_WAGER,
-  });
+  const [wager, setWager] = useState<WagerFieldsValue>(
+    edit?.wager ?? { isWager: false, maxWager: DEFAULT_MAX_WAGER }
+  );
 
   const {
     register,
@@ -105,7 +113,7 @@ export function OpenTextForm({
       }
       return { values: {}, errors: fieldErrors };
     },
-    defaultValues: {
+    defaultValues: edit?.values ?? {
       questionText: "",
       acceptableAnswersText: "",
       timeLimitSeconds: 20,
@@ -128,7 +136,8 @@ export function OpenTextForm({
       formData.set("pointsBase", String(values.pointsBase));
       appendMediaField(formData, media);
       appendWagerFields(formData, wager);
-      const result = await createOpenTextQuestionAction(
+      appendQuestionId(formData, edit);
+      const result = await saveOpenTextQuestionAction(
         quizId,
         roundId,
         formData
@@ -228,6 +237,7 @@ export function OpenTextForm({
         onChange={setMedia}
         onBusyChange={setUploading}
         label={t("questionMediaLabel")}
+        savedPreviewUrl={edit?.media?.previewUrl}
       />
 
       <WagerFields value={wager} onChange={setWager} />
@@ -239,7 +249,7 @@ export function OpenTextForm({
       )}
 
       <Button type="submit" size="lg" disabled={isPending || uploading}>
-        {isPending ? t("submitting") : t("submit")}
+        {isPending ? t("submitting") : edit ? t("saveChanges") : t("submit")}
       </Button>
     </form>
   );

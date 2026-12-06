@@ -1,16 +1,16 @@
 "use server";
 
 import { getLocale } from "next-intl/server";
-import { db } from "@meloman/db";
-import { questions } from "@meloman/db/schema";
 import { redirect } from "@/i18n/navigation";
 import {
-  placeNewQuestion,
+  editedQuestion,
   questionAdminError,
+  saveQuestion,
 } from "@/lib/question-placement";
 import { createEmojiQuestionSchema } from "@/lib/schemas/question";
 
-export async function createEmojiQuestionAction(
+/** Adds an emoji question, or with `questionId` saves an edit of one. */
+export async function saveEmojiQuestionAction(
   quizId: string,
   roundId: string,
   formData: FormData
@@ -33,20 +33,18 @@ export async function createEmojiQuestionAction(
   });
   if (!parsed.success) return { errorKey: "invalidData" as const };
 
-  const placement = await placeNewQuestion(quizId, roundId, null);
-  if (typeof placement === "string") return { errorKey: placement };
+  const edited = await editedQuestion(quizId, roundId, formData, "emoji");
+  if (edited === "questionNotFound") return { errorKey: edited };
 
   // The emoji row is the question text; it is graded like open text.
-  await db.insert(questions).values({
-    roundId,
-    questionType: "emoji",
+  const error = await saveQuestion(quizId, roundId, edited, null, "emoji", {
     questionText: parsed.data.emoji,
     correctAnswer: parsed.data.acceptableAnswers[0],
     acceptableAnswers: parsed.data.acceptableAnswers,
-    ...placement,
     timeLimitSeconds: parsed.data.timeLimitSeconds,
     pointsBase: parsed.data.pointsBase,
   });
+  if (error) return { errorKey: error };
 
   const locale = await getLocale();
   redirect({ href: `/admin/quizzes/${quizId}/rounds/${roundId}`, locale });

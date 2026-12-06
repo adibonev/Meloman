@@ -43,6 +43,12 @@ jobs:
       PUSHER_KEY: ci-pusher-key
       PUSHER_SECRET: ci-pusher-secret
       PUSHER_CLUSTER: eu
+      # apps/web/lib/r2.ts requires these at import; `next build` loads it
+      # while collecting page data. Dummies: nothing in CI calls R2.
+      R2_ACCOUNT_ID: ci-r2-account
+      R2_ACCESS_KEY_ID: ci-r2-access-key
+      R2_SECRET_ACCESS_KEY: ci-r2-secret
+      R2_BUCKET_NAME: ci-r2-bucket
 
     steps:
       - name: Checkout

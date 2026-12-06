@@ -11,6 +11,7 @@ import {
 } from "@meloman/db/schema";
 import { auth } from "@/auth";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
+import { playableQuestionOrder } from "@/lib/live-quiz/question-order";
 
 type HostActionErrorKey =
   | "unauthorized"
@@ -126,11 +127,16 @@ async function applyRoundCutoff(
 }
 
 async function loadOrderedQuestions(quizId: string) {
-  return db
+  const rows = await db
     .select({
       id: questions.id,
+      questionType: questions.questionType,
+      orderIndex: questions.orderIndex,
+      parentQuestionId: questions.parentQuestionId,
+      subIndex: questions.subIndex,
       timeLimitSeconds: questions.timeLimitSeconds,
       roundId: questions.roundId,
+      roundOrderIndex: rounds.orderIndex,
       roundType: rounds.roundType,
       advancementTopN: rounds.advancementTopN,
     })
@@ -138,6 +144,8 @@ async function loadOrderedQuestions(quizId: string) {
     .innerJoin(rounds, eq(rounds.id, questions.roundId))
     .where(eq(rounds.quizId, quizId))
     .orderBy(asc(rounds.orderIndex), asc(questions.orderIndex));
+  // Block questions are skipped; their sub-questions play in their place.
+  return playableQuestionOrder(rows);
 }
 
 export async function startQuizAction(code: string): Promise<HostActionResult> {

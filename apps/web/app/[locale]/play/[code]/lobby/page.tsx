@@ -255,7 +255,10 @@ export default async function PlayLobbyPage({
     isActive: tm.isActive,
   }));
 
-  const questionForPanel = currentQuestion
+  // A block is never the current question (the engine skips it), but the
+  // type allows it, so narrow it out here.
+  const questionForPanel =
+    currentQuestion && currentQuestion.questionType !== "block"
     ? {
         id: currentQuestion.id,
         questionType: currentQuestion.questionType,

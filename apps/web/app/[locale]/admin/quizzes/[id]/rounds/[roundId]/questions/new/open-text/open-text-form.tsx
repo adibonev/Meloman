@@ -3,13 +3,23 @@
 import { useState, useTransition } from "react";
 import { useForm } from "react-hook-form";
 import { useTranslations } from "next-intl";
-import { createOpenTextQuestionSchema } from "@/lib/schemas/question";
 import { createOpenTextQuestionAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SpotifySearch } from "@/components/admin/spotify-search";
 import type { SpotifyTrack } from "@/lib/spotify";
+import { createOpenTextQuestionSchema, MAX_WAGER_DEFAULT } from "@/lib/schemas/question";
+import {
+  appendMediaField,
+  MediaField,
+  type QuestionMediaValue,
+} from "@/components/admin/media-field";
+import {
+  appendWagerFields,
+  WagerFields,
+  type WagerFieldsValue,
+} from "@/components/admin/wager-fields";
 
 type ValidationKey =
   | "questionTextMin"
@@ -49,10 +59,18 @@ export function OpenTextForm({
     | "forbidden"
     | "invalidData"
     | "roundNotFound"
+    | "invalidMedia"
+    | "blockNotFound"
     | "generic"
     | null
   >(null);
   const [isPending, startTransition] = useTransition();
+  const [media, setMedia] = useState<QuestionMediaValue | null>(null);
+  const [uploading, setUploading] = useState(false);
+  const [wager, setWager] = useState<WagerFieldsValue>({
+    isWager: false,
+    maxWager: MAX_WAGER_DEFAULT,
+  });
 
   const {
     register,
@@ -107,6 +125,8 @@ export function OpenTextForm({
       formData.set("acceptableAnswers", values.acceptableAnswersText);
       formData.set("timeLimitSeconds", String(values.timeLimitSeconds));
       formData.set("pointsBase", String(values.pointsBase));
+      appendMediaField(formData, media);
+      appendWagerFields(formData, wager);
       const result = await createOpenTextQuestionAction(
         quizId,
         roundId,
@@ -200,13 +220,23 @@ export function OpenTextForm({
         </div>
       </div>
 
+      <MediaField
+        kinds={["image", "audio", "video"]}
+        value={media}
+        onChange={setMedia}
+        onBusyChange={setUploading}
+        label={t("questionMediaLabel")}
+      />
+
+      <WagerFields value={wager} onChange={setWager} />
+
       {serverErrorKey && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {t(`errors.${serverErrorKey}`)}
         </p>
       )}
 
-      <Button type="submit" size="lg" disabled={isPending}>
+      <Button type="submit" size="lg" disabled={isPending || uploading}>
         {isPending ? t("submitting") : t("submit")}
       </Button>
     </form>

@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, isNull, or } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { db } from "@meloman/db";
 import { questions, rounds } from "@meloman/db/schema";
@@ -268,6 +268,14 @@ export async function deleteQuestionAction(
   });
 }
 
+/** A question row and, if it is a block, its sub-questions. */
+function withSubQuestions(questionId: string) {
+  return or(
+    eq(questions.id, questionId),
+    eq(questions.parentQuestionId, questionId)
+  );
+}
+
 export async function moveQuestionAction(
   quizId: string,
   roundId: string,
@@ -282,34 +290,60 @@ export async function moveQuestionAction(
     return { errorKey: "forbidden" as const };
   }
 
-  const all = await db
-    .select({ id: questions.id, orderIndex: questions.orderIndex })
+  const [moving] = await db
+    .select({ parentQuestionId: questions.parentQuestionId })
     .from(questions)
-    .where(eq(questions.roundId, roundId))
-    .orderBy(asc(questions.orderIndex));
+    .where(and(eq(questions.id, questionId), eq(questions.roundId, roundId)))
+    .limit(1);
+  if (!moving) return { errorKey: "notFound" as const };
 
-  const idx = all.findIndex((q) => q.id === questionId);
-  if (idx === -1) return { errorKey: "notFound" as const };
-
-  const targetIdx = direction === "up" ? idx - 1 : idx + 1;
-  if (targetIdx < 0 || targetIdx >= all.length) {
-    // No-op at boundary, treat as success.
-    return;
+  if (moving.parentQuestionId) {
+    // A sub-question moves among its block's siblings, by sub_index.
+    const siblings = await db
+      .select({ id: questions.id, subIndex: questions.subIndex })
+      .from(questions)
+      .where(eq(questions.parentQuestionId, moving.parentQuestionId))
+      .orderBy(asc(questions.subIndex));
+    const idx = siblings.findIndex((q) => q.id === questionId);
+    const neighbor = siblings[direction === "up" ? idx - 1 : idx + 1];
+    if (neighbor) {
+      const current = siblings[idx];
+      await db
+        .update(questions)
+        .set({ subIndex: current.subIndex })
+        .where(eq(questions.id, neighbor.id));
+      await db
+        .update(questions)
+        .set({ subIndex: neighbor.subIndex })
+        .where(eq(questions.id, current.id));
+    }
+  } else {
+    // Top-level rows only: sub-questions share their block's order index
+    // and move with it.
+    const all = await db
+      .select({ id: questions.id, orderIndex: questions.orderIndex })
+      .from(questions)
+      .where(
+        and(eq(questions.roundId, roundId), isNull(questions.parentQuestionId))
+      )
+      .orderBy(asc(questions.orderIndex));
+    const idx = all.findIndex((q) => q.id === questionId);
+    const neighbor = all[direction === "up" ? idx - 1 : idx + 1];
+    if (neighbor) {
+      const current = all[idx];
+      // Same swap pattern as moveRoundAction: no UNIQUE(roundId, orderIndex)
+      // constraint, so a brief overlap between the two updates is harmless.
+      // Each update matches by id, so the first can't catch the second's rows.
+      await db
+        .update(questions)
+        .set({ orderIndex: current.orderIndex })
+        .where(withSubQuestions(neighbor.id));
+      await db
+        .update(questions)
+        .set({ orderIndex: neighbor.orderIndex })
+        .where(withSubQuestions(current.id));
+    }
   }
-
-  const current = all[idx];
-  const neighbor = all[targetIdx];
-
-  // Same swap pattern as moveRoundAction: no UNIQUE(roundId, orderIndex)
-  // constraint, so a brief overlap between the two updates is harmless.
-  await db
-    .update(questions)
-    .set({ orderIndex: current.orderIndex })
-    .where(eq(questions.id, neighbor.id));
-  await db
-    .update(questions)
-    .set({ orderIndex: neighbor.orderIndex })
-    .where(eq(questions.id, current.id));
 
   const locale = await getLocale();
   redirect({

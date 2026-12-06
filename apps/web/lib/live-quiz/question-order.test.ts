@@ -11,7 +11,18 @@ function q(
   parentQuestionId: string | null = null,
   subIndex: number | null = null
 ): OrderableQuestion {
-  return { id, roundOrderIndex, orderIndex, parentQuestionId, subIndex };
+  return {
+    id,
+    questionType: "open_text",
+    roundOrderIndex,
+    orderIndex,
+    parentQuestionId,
+    subIndex,
+  };
+}
+
+function block(id: string, roundOrderIndex: number, orderIndex: number) {
+  return { ...q(id, roundOrderIndex, orderIndex), questionType: "block" };
 }
 
 describe("playableQuestionOrder", () => {
@@ -27,7 +38,7 @@ describe("playableQuestionOrder", () => {
   it("plays a block's sub-questions in its place and skips the parent", () => {
     const rows = [
       q("q5", 1, 5),
-      q("q6", 1, 6),
+      block("q6", 1, 6),
       // Sub-questions listed out of order, with unrelated orderIndex.
       q("q6-3", 1, 0, "q6", 3),
       q("q6-1", 1, 0, "q6", 1),
@@ -45,15 +56,18 @@ describe("playableQuestionOrder", () => {
     ]);
   });
 
-  it("keeps a parent that has no sub-questions yet as a plain question", () => {
-    const rows = [q("q1", 1, 1), q("q2", 1, 2)];
-    expect(playableQuestionOrder(rows)).toHaveLength(2);
+  it("never plays an empty block", () => {
+    const rows = [q("q1", 1, 1), block("q2", 1, 2), q("q3", 1, 3)];
+    expect(playableQuestionOrder(rows).map((r) => r.id)).toEqual([
+      "q1",
+      "q3",
+    ]);
   });
 });
 
 describe("subQuestionProgress", () => {
   const rows = [
-    q("q6", 1, 6),
+    block("q6", 1, 6),
     q("q6-1", 1, 6, "q6", 1),
     q("q6-2", 1, 6, "q6", 2),
     q("q6-3", 1, 6, "q6", 3),

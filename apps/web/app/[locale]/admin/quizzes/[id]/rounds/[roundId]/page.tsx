@@ -18,6 +18,7 @@ export default async function AdminRoundDetailPage({
   const { locale, id, roundId } = await params;
   setRequestLocale(locale);
   const t = await getTranslations("AdminEditRound");
+  const tMedia = await getTranslations("AdminMedia");
 
   const [quiz] = await db
     .select({ id: quizzes.id, title: quizzes.title })
@@ -46,10 +47,89 @@ export default async function AdminRoundDetailPage({
       orderIndex: questions.orderIndex,
       pointsBase: questions.pointsBase,
       timeLimitSeconds: questions.timeLimitSeconds,
+      parentQuestionId: questions.parentQuestionId,
+      subIndex: questions.subIndex,
+      isWager: questions.isWager,
+      maxWager: questions.maxWager,
+      mediaType: questions.mediaType,
     })
     .from(questions)
     .where(eq(questions.roundId, round.id))
-    .orderBy(asc(questions.orderIndex));
+    .orderBy(asc(questions.orderIndex), asc(questions.subIndex));
+
+  // Sub-questions are listed under their block, not as rows of the round.
+  const topLevel = roundQuestions.filter((q) => !q.parentQuestionId);
+  const subQuestionsOf = (blockId: string) =>
+    roundQuestions.filter((q) => q.parentQuestionId === blockId);
+
+  type RoundQuestion = (typeof roundQuestions)[number];
+  const questionRow = (
+    question: RoundQuestion,
+    label: string,
+    canMoveUp: boolean,
+    canMoveDown: boolean
+  ) => (
+    <>
+      <div className="flex items-center gap-3 px-4 py-3">
+        <span className="font-heading text-lg text-muted-foreground tabular-nums">
+          {label}
+        </span>
+        <div className="min-w-0 flex-1">
+          <p className="line-clamp-2 font-medium">{question.questionText}</p>
+          <p className="text-xs text-muted-foreground">
+            {[
+              t(`questionTypes.${question.questionType}`),
+              question.questionType !== "block" &&
+                t("questionMeta", {
+                  seconds: question.timeLimitSeconds,
+                  points: question.pointsBase,
+                }),
+              question.mediaType &&
+                t("mediaBadge", {
+                  kind: tMedia(`kinds.${question.mediaType}`),
+                }),
+              question.isWager &&
+                t("wagerBadge", { max: question.maxWager ?? 0 }),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        </div>
+        <QuestionRowActions
+          quizId={quiz.id}
+          roundId={round.id}
+          questionId={question.id}
+          canMoveUp={canMoveUp}
+          canMoveDown={canMoveDown}
+        />
+      </div>
+      {question.questionType !== "block" && (
+        <QuestionTranslationEditor
+          quizId={quiz.id}
+          roundId={round.id}
+          questionId={question.id}
+          baseOptionCount={
+            Array.isArray(question.options) ? question.options.length : 0
+          }
+          hasAcceptable={
+            Array.isArray(question.acceptableAnswers) &&
+            question.acceptableAnswers.length > 0
+          }
+          initial={
+            question.translations &&
+            typeof question.translations === "object" &&
+            "en" in question.translations
+              ? ((question.translations as { en?: unknown }).en as {
+                  questionText?: string;
+                  options?: string[];
+                  acceptableAnswers?: string[];
+                })
+              : null
+          }
+        />
+      )}
+    </>
+  );
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -101,67 +181,61 @@ export default async function AdminRoundDetailPage({
           </Link>
         </div>
 
-        {roundQuestions.length === 0 ? (
+        {topLevel.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t("questionsEmpty")}</p>
         ) : (
           <ol className="space-y-2">
-            {roundQuestions.map((question, idx) => (
-              <li
-                key={question.id}
-                className="rounded-md border border-border bg-card"
-              >
-                <div className="flex items-center gap-3 px-4 py-3">
-                  <span className="font-heading text-lg text-muted-foreground tabular-nums">
-                    {String(idx + 1).padStart(2, "0")}
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="line-clamp-2 font-medium">
-                      {question.questionText}
-                    </p>
-                    <p className="text-xs text-muted-foreground">
-                      {t(`questionTypes.${question.questionType}`)} ·{" "}
-                      {t("questionMeta", {
-                        seconds: question.timeLimitSeconds,
-                        points: question.pointsBase,
-                      })}
-                    </p>
-                  </div>
-                  <QuestionRowActions
-                    quizId={quiz.id}
-                    roundId={round.id}
-                    questionId={question.id}
-                    canMoveUp={idx > 0}
-                    canMoveDown={idx < roundQuestions.length - 1}
-                  />
-                </div>
-                <QuestionTranslationEditor
-                  quizId={quiz.id}
-                  roundId={round.id}
-                  questionId={question.id}
-                  baseOptionCount={
-                    Array.isArray(question.options)
-                      ? question.options.length
-                      : 0
-                  }
-                  hasAcceptable={
-                    Array.isArray(question.acceptableAnswers) &&
-                    question.acceptableAnswers.length > 0
-                  }
-                  initial={
-                    question.translations &&
-                    typeof question.translations === "object" &&
-                    "en" in question.translations
-                      ? ((question.translations as { en?: unknown })
-                          .en as {
-                          questionText?: string;
-                          options?: string[];
-                          acceptableAnswers?: string[];
-                        })
-                      : null
-                  }
-                />
-              </li>
-            ))}
+            {topLevel.map((question, idx) => {
+              const label = String(idx + 1).padStart(2, "0");
+              const subQuestions = subQuestionsOf(question.id);
+              return (
+                <li
+                  key={question.id}
+                  className="rounded-md border border-border bg-card"
+                >
+                  {questionRow(
+                    question,
+                    label,
+                    idx > 0,
+                    idx < topLevel.length - 1
+                  )}
+                  {question.questionType === "block" && (
+                    <div className="space-y-2 border-t border-border px-4 py-3 pl-10">
+                      {subQuestions.length === 0 ? (
+                        <p className="text-xs text-muted-foreground">
+                          {t("subQuestionsEmpty")}
+                        </p>
+                      ) : (
+                        <ol className="space-y-2">
+                          {subQuestions.map((sub, subIdx) => (
+                            <li
+                              key={sub.id}
+                              className="rounded-md border border-border bg-muted/20"
+                            >
+                              {questionRow(
+                                sub,
+                                `${label}.${subIdx + 1}`,
+                                subIdx > 0,
+                                subIdx < subQuestions.length - 1
+                              )}
+                            </li>
+                          ))}
+                        </ol>
+                      )}
+                      <Link
+                        href={`/admin/quizzes/${quiz.id}/rounds/${round.id}/questions/new/multiple-choice?parent=${question.id}`}
+                        className={buttonVariants({
+                          size: "sm",
+                          variant: "outline",
+                        })}
+                      >
+                        {t("addSubQuestion")}
+                      </Link>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
           </ol>
         )}
       </section>

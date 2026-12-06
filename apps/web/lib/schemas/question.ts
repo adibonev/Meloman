@@ -7,6 +7,8 @@ export const QUESTION_TYPES = [
   "image_reveal",
   "lyric_blank",
   "decade",
+  "emoji",
+  "block",
 ] as const;
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];
@@ -257,3 +259,65 @@ export const createDecadeQuestionSchema = z.object({
 export type CreateDecadeQuestionInput = z.infer<
   typeof createDecadeQuestionSchema
 >;
+
+// Betting ("question with bet"): the captain stakes 0..maxWager points
+// together with the answer. The host sets the maximum per question.
+export const MAX_WAGER_DEFAULT = 10;
+export const MAX_WAGER_LIMIT = 100;
+
+export const wagerSettingsSchema = z.discriminatedUnion("isWager", [
+  z.object({ isWager: z.literal(false) }),
+  z.object({
+    isWager: z.literal(true),
+    maxWager: z.coerce
+      .number()
+      .int()
+      .min(1, "maxWagerMin")
+      .max(MAX_WAGER_LIMIT, "maxWagerMax"),
+  }),
+]);
+
+export type WagerSettings = z.infer<typeof wagerSettingsSchema>;
+
+// Emoji question: the prompt is only emoji (shown large), the answer is
+// free text graded like open text. Letters are refused so the prompt can't
+// spell the answer; digits stay allowed for keycaps such as "2️⃣".
+export const EMOJI_MAX_LENGTH = 60;
+
+export function isEmojiOnly(text: string): boolean {
+  return /\p{Extended_Pictographic}/u.test(text) && !/\p{L}/u.test(text);
+}
+
+export const createEmojiQuestionSchema = z.object({
+  emoji: z
+    .string()
+    .trim()
+    .max(EMOJI_MAX_LENGTH, "emojiMax")
+    .refine(isEmojiOnly, "emojiOnly"),
+  acceptableAnswers: z
+    .array(z.string().min(1, "answerMin").max(200, "answerMax"))
+    .min(1, "answersMin")
+    .max(20, "answersMax"),
+  timeLimitSeconds: z.coerce
+    .number()
+    .int()
+    .min(5, "timeLimitMin")
+    .max(120, "timeLimitMax"),
+  pointsBase: z.coerce
+    .number()
+    .int()
+    .min(1, "pointsMin")
+    .max(10, "pointsMax"),
+});
+
+export type CreateEmojiQuestionInput = z.infer<typeof createEmojiQuestionSchema>;
+
+// Block: a container of sub-questions. Only its shared prompt is authored
+// here; each sub-question is a normal multiple-choice row under it.
+export const createBlockQuestionSchema = z.object({
+  questionText: z.string().min(5, "questionTextMin").max(500, "questionTextMax"),
+});
+
+// Defaults for a block's sub-questions (plan: 4 × 10 s, 2 points each).
+export const SUB_QUESTION_DEFAULT_SECONDS = 10;
+export const SUB_QUESTION_DEFAULT_POINTS = 2;

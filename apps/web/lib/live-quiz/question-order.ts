@@ -1,11 +1,13 @@
 // Play order of a quiz's questions, block questions included.
 //
-// A block question ("Question 6" with 4 sub-questions) is a parent row
-// that holds the shared prompt and is never played; its sub-questions are
-// played in its place, in `subIndex` order. Plain questions are unchanged.
+// A block question ("Question 6" with 4 sub-questions) is a parent row of
+// type "block" that holds the shared prompt and is never played; its
+// sub-questions are played in its place, in `subIndex` order. Plain
+// questions are unchanged.
 
 export type OrderableQuestion = {
   id: string;
+  questionType: string;
   roundOrderIndex: number;
   orderIndex: number;
   parentQuestionId: string | null;
@@ -16,9 +18,6 @@ export function playableQuestionOrder<T extends OrderableQuestion>(
   rows: T[]
 ): T[] {
   const byId = new Map(rows.map((row) => [row.id, row]));
-  const parentIds = new Set(
-    rows.flatMap((row) => (row.parentQuestionId ? [row.parentQuestionId] : []))
-  );
 
   // A sub-question sits where its parent sits, then by its own subIndex.
   const position = (row: T): [number, number, number] => {
@@ -30,7 +29,9 @@ export function playableQuestionOrder<T extends OrderableQuestion>(
   };
 
   return rows
-    .filter((row) => !parentIds.has(row.id))
+    // A block is skipped even while it has no sub-questions yet, so an
+    // unfinished block never shows up as an empty question.
+    .filter((row) => row.questionType !== "block")
     .sort((a, b) => {
       const pa = position(a);
       const pb = position(b);

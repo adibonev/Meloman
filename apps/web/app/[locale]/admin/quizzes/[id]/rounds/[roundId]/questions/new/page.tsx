@@ -13,6 +13,8 @@ const SLUG_BY_TYPE: Record<QuestionType, string> = {
   image_reveal: "image-reveal",
   lyric_blank: "lyric-blank",
   decade: "decade",
+  emoji: "emoji",
+  block: "block",
 };
 
 export default async function ChooseQuestionTypePage({

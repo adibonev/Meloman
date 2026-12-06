@@ -1,25 +1,26 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { db } from "@meloman/db";
-import { questions, quizzes, rounds } from "@meloman/db/schema";
-import { auth } from "@/auth";
+import { questions } from "@meloman/db/schema";
 import { redirect } from "@/i18n/navigation";
-import { createMultipleChoiceQuestionSchema } from "@/lib/schemas/question";
+import {
+  placeNewQuestion,
+  questionAdminError,
+} from "@/lib/question-placement";
+import { readQuestionMedia } from "@/lib/uploaded-media";
+import {
+  createMultipleChoiceQuestionSchema,
+  MULTIPLE_CHOICE_OPTION_COUNT,
+} from "@/lib/schemas/question";
 
 export async function createMultipleChoiceQuestionAction(
   quizId: string,
   roundId: string,
   formData: FormData
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return { errorKey: "unauthorized" as const };
-  }
-  if (session.user.role !== "admin" && session.user.role !== "super_admin") {
-    return { errorKey: "forbidden" as const };
-  }
+  const adminError = await questionAdminError();
+  if (adminError) return { errorKey: adminError };
 
   const raw = {
     questionText: formData.get("questionText"),
@@ -39,31 +40,26 @@ export async function createMultipleChoiceQuestionAction(
     return { errorKey: "invalidData" as const };
   }
 
-  // Verify the round belongs to a non-deleted quiz with this id, in one query.
-  const [parent] = await db
-    .select({ roundId: rounds.id })
-    .from(rounds)
-    .innerJoin(quizzes, eq(quizzes.id, rounds.quizId))
-    .where(
-      and(
-        eq(rounds.id, roundId),
-        eq(rounds.quizId, quizId),
-        isNull(quizzes.deletedAt)
-      )
-    )
-    .limit(1);
+  const media = await readQuestionMedia(formData);
+  if (media === "invalidMedia") return { errorKey: media };
 
-  if (!parent) {
-    return { errorKey: "roundNotFound" as const };
+  // One optional image per option (2×2 picture grid on the TV).
+  const optionImages: (string | null)[] = [];
+  for (let i = 0; i < MULTIPLE_CHOICE_OPTION_COUNT; i += 1) {
+    const image = await readQuestionMedia(formData, `optionImage${i}`);
+    if (image === "invalidMedia" || (image && image.mediaType !== "image")) {
+      return { errorKey: "invalidMedia" as const };
+    }
+    optionImages.push(image?.mediaUrl ?? null);
   }
 
-  // Append the new question at the end of the round.
-  const [{ maxOrder }] = await db
-    .select({ maxOrder: sql<number | null>`max(${questions.orderIndex})` })
-    .from(questions)
-    .where(eq(questions.roundId, roundId));
-
-  const nextOrder = maxOrder === null ? 0 : maxOrder + 1;
+  const parentId = formData.get("parentQuestionId");
+  const placement = await placeNewQuestion(
+    quizId,
+    roundId,
+    typeof parentId === "string" && parentId ? parentId : null
+  );
+  if (typeof placement === "string") return { errorKey: placement };
 
   await db.insert(questions).values({
     roundId,
@@ -71,7 +67,9 @@ export async function createMultipleChoiceQuestionAction(
     questionText: parsed.data.questionText,
     options: parsed.data.options,
     correctAnswer: parsed.data.correctIndex,
-    orderIndex: nextOrder,
+    optionImages: optionImages.some(Boolean) ? optionImages : null,
+    ...placement,
+    ...media,
     timeLimitSeconds: parsed.data.timeLimitSeconds,
     pointsBase: parsed.data.pointsBase,
   });

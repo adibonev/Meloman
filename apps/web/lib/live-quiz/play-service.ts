@@ -367,7 +367,8 @@ export async function submitTeamAnswer(
     .where(eq(questions.id, session.currentQuestionId))
     .limit(1);
 
-  if (!question) {
+  // A block only groups sub-questions and is never answered itself.
+  if (!question || question.questionType === "block") {
     return { errorKey: "unsupportedQuestionType" };
   }
 
@@ -376,15 +377,17 @@ export async function submitTeamAnswer(
   // widens acceptance — never rejects a previously-correct answer.
   const overlayAccept = getOverlay(question.translations, "en")
     ?.acceptableAnswers;
+  // Re-read the narrowed type so the object below drops "block".
+  const answerable = { ...question, questionType: question.questionType };
   const gradeQuestion = Array.isArray(overlayAccept)
     ? {
-        ...question,
+        ...answerable,
         acceptableAnswers: [
           ...getStringArray(question.acceptableAnswers),
           ...overlayAccept.filter((a): a is string => typeof a === "string"),
         ],
       }
-    : question;
+    : answerable;
 
   const grade = gradeAnswer(gradeQuestion, input);
   if (!grade) {

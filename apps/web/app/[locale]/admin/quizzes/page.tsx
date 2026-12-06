@@ -7,6 +7,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { PaginationNav } from "@/components/pagination-nav";
 import { getPageParams, pageMeta } from "@/lib/pagination";
 import { DeleteQuizButton } from "./delete-quiz-button";
+import { TemplateButton } from "./template-button";
 
 export default async function AdminQuizzesPage({
   params,
@@ -47,12 +48,15 @@ export default async function AdminQuizzesPage({
         <h1 className="font-heading text-3xl font-black tracking-wider uppercase">
           {t("title")}
         </h1>
-        <Link
-          href="/admin/quizzes/new"
-          className={buttonVariants({ size: "lg" })}
-        >
-          {t("newQuiz")}
-        </Link>
+        <div className="flex items-center gap-2">
+          <TemplateButton />
+          <Link
+            href="/admin/quizzes/new"
+            className={buttonVariants({ size: "lg" })}
+          >
+            {t("newQuiz")}
+          </Link>
+        </div>
       </div>
 
       {rows.length === 0 ? (

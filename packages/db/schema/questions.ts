@@ -20,6 +20,9 @@ export const questionTypeEnum = pgEnum("question_type", [
   "decade",
   // Question shown only as a row of emoji, answered as open text.
   "emoji",
+  // Container of sub-questions (e.g. "Question 6" with 4 parts). Holds the
+  // shared prompt and media; never played or answered itself.
+  "block",
 ]);
 
 // What `media_url` holds. Null on older rows, where the question type

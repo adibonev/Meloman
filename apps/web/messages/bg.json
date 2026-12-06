@@ -750,8 +750,19 @@
       "questionClosed": "Времето за този въпрос изтече.",
       "alreadySubmitted": "Отборът ти вече изпрати отговор.",
       "unsupportedQuestionType": "Този отговор не може да бъде обработен за текущия въпрос. Опресни страницата и кажи на домакина, ако продължи.",
-      "generic": "Нещо се обърка. Опитай отново."
-    }
+      "generic": "Нещо се обърка. Опитай отново.",
+      "invalidWager": "Залогът трябва да е цяло число от 0 до максимума."
+    },
+    "wagerLabel": "Залог (0–{max} т.)",
+    "wagerHint": "Верен отговор печели залога, грешен го губи. Празно = 0.",
+    "resultPointsLost": "−{points} {points, plural, =1 {точка} other {точки}}",
+    "resultWager": "Залог: {wager} т.",
+    "subQuestion": "Подвъпрос {index}/{total}",
+    "yearOptionalLabel": "Точна година (по избор)",
+    "yearAutoDecadeHint": "Напиши годината и десетилетието се избира само.",
+    "centuryLabel": "{century}..",
+    "pickDecadeFirst": "Избери десетилетие.",
+    "wagerBadge": "Залог до {max} т."
   },
   "HostPresent": {
     "eyebrow": "Live presentation",
@@ -837,7 +848,8 @@
     "unlockSound": "🔊 Включи звука",
     "unlockSoundHint": "Браузърът спира звука, докато не цъкнеш веднъж на този екран.",
     "wagerBadge": "Залог до {max} т.",
-    "playMedia": "▶ Пусни"
+    "playMedia": "▶ Пусни",
+    "wagerStake": "Залог {wager}"
   },
   "HostLobby": {
     "eyebrow": "Live session",

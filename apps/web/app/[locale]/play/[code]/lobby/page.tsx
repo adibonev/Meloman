@@ -17,8 +17,10 @@ import { buttonVariants } from "@/components/ui/button";
 import { getDownloadUrl } from "@/lib/r2";
 import { QuizTheme } from "@/components/quiz-theme";
 import { resolveQuestionContent } from "@/lib/question-content";
+import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { CaptainControls } from "./captain-controls";
 import { LiveLobby } from "./live-lobby";
+import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
 import { QuestionPanel } from "./question-panel";
 
 function getStringArray(value: unknown): string[] {
@@ -86,6 +88,7 @@ export default async function PlayLobbyPage({
         status: gameSessions.status,
         quizTitle: quizzes.title,
         quizTheme: quizzes.theme,
+        quizId: gameSessions.quizId,
         currentQuestionId: gameSessions.currentQuestionId,
         questionEndsAt: gameSessions.questionEndsAt,
         serverNowMs:
@@ -179,6 +182,8 @@ export default async function PlayLobbyPage({
           mediaAttribution: questions.mediaAttribution,
           mediaBlurPx: questions.mediaBlurPx,
           translations: questions.translations,
+          isWager: questions.isWager,
+          maxWager: questions.maxWager,
           roundType: rounds.roundType,
         })
         .from(questions)
@@ -195,6 +200,7 @@ export default async function PlayLobbyPage({
             isCorrect: answers.isCorrect,
             pointsAwarded: answers.pointsAwarded,
             submittedAnswer: answers.submittedAnswer,
+            wager: answers.wager,
           })
           .from(answers)
           .where(
@@ -237,6 +243,17 @@ export default async function PlayLobbyPage({
       console.error("R2 image signed URL failed (player):", err);
     }
   }
+
+  // Block context, question picture and option images. Only pictures go
+  // to phones: audio and video play on the venue screen alone (CLAUDE.md
+  // §4.9, so the room can't Shazam a clip from a phone).
+  const extras = currentQuestion
+    ? await loadQuestionExtras(sessionRow.quizId, currentQuestion.id)
+    : null;
+  const questionImage =
+    extras?.media?.kind === "image"
+      ? { key: extras.media.key, signedUrl: extras.media.signedUrl }
+      : null;
 
   // Player is eliminated iff a per-round cutoff has flipped them to
   // is_active=false. They still see the quiz, just can't submit.
@@ -282,6 +299,13 @@ export default async function PlayLobbyPage({
         signedImageUrl,
         mediaBlurPx: currentQuestion.mediaBlurPx ?? null,
         mediaAttribution: currentQuestion.mediaAttribution ?? null,
+        questionImage,
+        optionImages: extras?.optionImages ?? [],
+        blockText: extras?.blockText ?? null,
+        progress: extras?.progress ?? null,
+        maxWager: currentQuestion.isWager
+          ? (currentQuestion.maxWager ?? DEFAULT_MAX_WAGER)
+          : null,
       }
     : null;
   const questionEndsAtMs = sessionRow.questionEndsAt?.valueOf() ?? null;
@@ -337,6 +361,7 @@ export default async function PlayLobbyPage({
                 isCorrect: existingAnswer.isCorrect,
                 pointsAwarded: existingAnswer.pointsAwarded,
                 submittedAnswer: existingAnswer.submittedAnswer,
+                wager: existingAnswer.wager,
               }
             : null
         }

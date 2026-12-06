@@ -16,6 +16,7 @@ const STATUS: Record<string, number> = {
   notCaptain: 403,
   eliminated: 403,
   unsupportedQuestionType: 400,
+  invalidWager: 400,
 };
 
 /**
@@ -36,7 +37,9 @@ export async function POST(request: Request, { params }: Params) {
     return apiError("invalidData", "Invalid answer payload.", 400);
   }
 
-  const result = await submitTeamAnswer(userId, code, parsed.data);
+  const wager =
+    body && typeof body === "object" && "wager" in body ? body.wager : undefined;
+  const result = await submitTeamAnswer(userId, code, parsed.data, wager);
   if ("errorKey" in result) {
     return apiError(
       result.errorKey,

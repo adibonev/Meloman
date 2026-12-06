@@ -262,6 +262,29 @@ export default async function HostPresentPage({
       : null;
   const questionEndsAtMs = row.questionEndsAt?.valueOf() ?? null;
 
+  // Betting question at reveal: every team's stake and what it won or lost.
+  const wagerResults =
+    currentQuestion?.isWager && row.status === "reveal"
+      ? await db
+          .select({
+            teamId: teams.id,
+            name: teams.name,
+            color: teams.color,
+            avatarEmoji: teams.avatarEmoji,
+            wager: answers.wager,
+            pointsAwarded: answers.pointsAwarded,
+          })
+          .from(answers)
+          .innerJoin(teams, eq(teams.id, answers.teamId))
+          .where(
+            and(
+              eq(answers.questionId, currentQuestion.id),
+              eq(teams.sessionId, row.sessionId)
+            )
+          )
+          .orderBy(asc(teams.joinedAt))
+      : [];
+
   const assignedSponsorRows = await db
     .select({
       id: sponsors.id,
@@ -671,6 +694,43 @@ export default async function HostPresentPage({
                     text={t("correctAnswer", { answer: correctAnswerLabel })}
                   />
                 )}
+
+              {wagerResults.length > 0 && (
+                <ul className="grid w-full max-w-3xl gap-2 md:grid-cols-2">
+                  {wagerResults.map((result) => (
+                    <li
+                      key={result.teamId}
+                      className="flex items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-left"
+                      style={{ borderLeftColor: result.color, borderLeftWidth: 6 }}
+                    >
+                      <span aria-hidden className="text-2xl">
+                        {result.avatarEmoji}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-heading text-lg uppercase tracking-wider">
+                        {result.name}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {t("wagerStake", { wager: result.wager ?? 0 })}
+                      </span>
+                      <span
+                        className={`font-heading text-2xl font-black tabular-nums ${
+                          result.pointsAwarded > 0
+                            ? "text-emerald-300"
+                            : result.pointsAwarded < 0
+                              ? "text-destructive"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {result.pointsAwarded > 0
+                          ? `+${result.pointsAwarded}`
+                          : result.pointsAwarded < 0
+                            ? `−${-result.pointsAwarded}`
+                            : "0"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
 
               {isHost && row.status === "active" && (
                 <AutoRevealOnTimeout

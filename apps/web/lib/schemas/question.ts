@@ -262,7 +262,6 @@ export type CreateDecadeQuestionInput = z.infer<
 
 // Betting ("question with bet"): the captain stakes 0..maxWager points
 // together with the answer. The host sets the maximum per question.
-export const MAX_WAGER_DEFAULT = 10;
 export const MAX_WAGER_LIMIT = 100;
 
 export const wagerSettingsSchema = z.discriminatedUnion("isWager", [

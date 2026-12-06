@@ -11,6 +11,7 @@ import {
 } from "@meloman/db/schema";
 import { auth } from "@/auth";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
+import { wagerPoints } from "@/lib/live-quiz/wager";
 import { playableQuestionOrder } from "@/lib/live-quiz/question-order";
 
 type HostActionErrorKey =
@@ -521,6 +522,8 @@ export async function overrideAnswerAction(
       isCorrect: answers.isCorrect,
       questionType: questions.questionType,
       pointsBase: questions.pointsBase,
+      wager: answers.wager,
+      teamTotal: teams.totalScore,
     })
     .from(answers)
     .innerJoin(teams, eq(teams.id, answers.teamId))
@@ -535,7 +538,18 @@ export async function overrideAnswerAction(
     return { errorKey: "wrongQuestionType" };
   }
 
-  const newPoints = markCorrect ? row.pointsBase : 0;
+  // A betting answer is re-scored from its stake; the team's score before
+  // this answer is its total minus what the answer gave.
+  const newPoints =
+    row.wager !== null
+      ? wagerPoints({
+          wager: row.wager,
+          isCorrect: markCorrect,
+          scoreBefore: row.teamTotal - row.pointsAwarded,
+        })
+      : markCorrect
+        ? row.pointsBase
+        : 0;
   const delta = newPoints - row.pointsAwarded;
 
   // No-op short-circuit: nothing to update if the requested state matches
@@ -553,7 +567,7 @@ export async function overrideAnswerAction(
   if (delta !== 0) {
     await db
       .update(teams)
-      .set({ totalScore: sql`${teams.totalScore} + ${delta}` })
+      .set({ totalScore: sql`GREATEST(0, ${teams.totalScore} + ${delta})` })
       .where(eq(teams.id, row.teamId));
   }
 

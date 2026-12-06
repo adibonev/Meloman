@@ -19,6 +19,11 @@ import {
   users,
 } from "@meloman/db/schema";
 import { gradeAnswer } from "@/lib/live-quiz/grading";
+import {
+  DEFAULT_MAX_WAGER,
+  wagerPoints,
+  wagerSchema,
+} from "@/lib/live-quiz/wager";
 import { getOverlay } from "@/lib/question-content";
 import { getDownloadUrl } from "@/lib/r2";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
@@ -45,7 +50,8 @@ export type SubmitAnswerErrorKey =
   | "eliminated"
   | "questionClosed"
   | "alreadySubmitted"
-  | "unsupportedQuestionType";
+  | "unsupportedQuestionType"
+  | "invalidWager";
 
 export type TeamMutationResult =
   | { errorKey: TeamMutationErrorKey }
@@ -297,7 +303,9 @@ export async function transferCaptain(
 export async function submitTeamAnswer(
   userId: string,
   code: string,
-  input: SubmitAnswerInput
+  input: SubmitAnswerInput,
+  // Captain's stake on a betting question; missing or "" means 0.
+  rawWager: unknown = undefined
 ): Promise<SubmitAnswerResult> {
   const upperCode = code.toUpperCase();
   const [session] = await db
@@ -332,6 +340,7 @@ export async function submitTeamAnswer(
       teamId: teamMembers.teamId,
       captainUserId: teams.captainUserId,
       isActive: teams.isActive,
+      totalScore: teams.totalScore,
     })
     .from(teamMembers)
     .innerJoin(teams, eq(teams.id, teamMembers.teamId))
@@ -362,6 +371,8 @@ export async function submitTeamAnswer(
       acceptableAnswers: questions.acceptableAnswers,
       translations: questions.translations,
       pointsBase: questions.pointsBase,
+      isWager: questions.isWager,
+      maxWager: questions.maxWager,
     })
     .from(questions)
     .where(eq(questions.id, session.currentQuestionId))
@@ -394,6 +405,22 @@ export async function submitTeamAnswer(
     return { errorKey: "unsupportedQuestionType" };
   }
 
+  // Betting question: the stake replaces the normal points. One answer per
+  // team per question, so the team total read above is the score before.
+  let wager: number | null = null;
+  let pointsAwarded = grade.pointsAwarded;
+  if (question.isWager) {
+    const parsedWager = wagerSchema(question.maxWager ?? DEFAULT_MAX_WAGER)
+      .safeParse(rawWager === undefined || rawWager === null || rawWager === "" ? 0 : rawWager);
+    if (!parsedWager.success) return { errorKey: "invalidWager" };
+    wager = parsedWager.data;
+    pointsAwarded = wagerPoints({
+      wager,
+      isCorrect: grade.isCorrect,
+      scoreBefore: membership.totalScore,
+    });
+  }
+
   const timeToAnswerMs = Math.max(
     0,
     nowMs - session.questionStartedAt.valueOf()
@@ -407,7 +434,8 @@ export async function submitTeamAnswer(
       submittedAnswer: grade.submittedAnswer,
       isCorrect: grade.isCorrect,
       timeToAnswerMs,
-      pointsAwarded: grade.pointsAwarded,
+      pointsAwarded,
+      wager,
     })
     .onConflictDoNothing()
     .returning({ id: answers.id });
@@ -416,10 +444,14 @@ export async function submitTeamAnswer(
     return { errorKey: "alreadySubmitted" };
   }
 
-  if (grade.pointsAwarded > 0) {
+  // `!== 0`: a lost wager is negative points. GREATEST keeps the total at
+  // 0 or above even if the score moved since it was read.
+  if (pointsAwarded !== 0) {
     await db
       .update(teams)
-      .set({ totalScore: sql`${teams.totalScore} + ${grade.pointsAwarded}` })
+      .set({
+        totalScore: sql`GREATEST(0, ${teams.totalScore} + ${pointsAwarded})`,
+      })
       .where(eq(teams.id, membership.teamId));
   }
 

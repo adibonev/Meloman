@@ -9,7 +9,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SpotifySearch } from "@/components/admin/spotify-search";
 import type { SpotifyTrack } from "@/lib/spotify";
-import { createOpenTextQuestionSchema, MAX_WAGER_DEFAULT } from "@/lib/schemas/question";
+import { createOpenTextQuestionSchema } from "@/lib/schemas/question";
+import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
 import {
   appendMediaField,
   MediaField,
@@ -69,7 +70,7 @@ export function OpenTextForm({
   const [uploading, setUploading] = useState(false);
   const [wager, setWager] = useState<WagerFieldsValue>({
     isWager: false,
-    maxWager: MAX_WAGER_DEFAULT,
+    maxWager: DEFAULT_MAX_WAGER,
   });
 
   const {

@@ -750,8 +750,19 @@
       "questionClosed": "Time is up for this question.",
       "alreadySubmitted": "Your team already submitted an answer.",
       "unsupportedQuestionType": "This answer cannot be processed for the current question. Refresh and ask the host if it continues.",
-      "generic": "Something went wrong. Please try again."
-    }
+      "generic": "Something went wrong. Please try again.",
+      "invalidWager": "The stake must be a whole number from 0 to the maximum."
+    },
+    "wagerLabel": "Stake (0–{max} pts)",
+    "wagerHint": "A correct answer wins the stake, a wrong one loses it. Empty = 0.",
+    "resultPointsLost": "−{points} {points, plural, =1 {point} other {points}}",
+    "resultWager": "Stake: {wager} pts",
+    "subQuestion": "Sub-question {index}/{total}",
+    "yearOptionalLabel": "Exact year (optional)",
+    "yearAutoDecadeHint": "Type the year and the decade is picked for you.",
+    "centuryLabel": "{century}..",
+    "pickDecadeFirst": "Pick a decade.",
+    "wagerBadge": "Stake up to {max} pts"
   },
   "HostPresent": {
     "eyebrow": "Live presentation",
@@ -837,7 +848,8 @@
     "unlockSound": "🔊 Turn sound on",
     "unlockSoundHint": "The browser keeps sound off until you click once on this screen.",
     "wagerBadge": "Stake up to {max} pts",
-    "playMedia": "▶ Play"
+    "playMedia": "▶ Play",
+    "wagerStake": "Stake {wager}"
   },
   "HostLobby": {
     "eyebrow": "Live session",

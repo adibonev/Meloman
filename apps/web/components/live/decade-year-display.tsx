@@ -1,3 +1,5 @@
+import { centuryStyle, DECADES } from "@/components/live/decades";
+
 function decadeFromYear(year: number): number {
   return Math.floor(year / 10) * 10;
 }
@@ -26,6 +28,35 @@ function ScoreCard({
       <p className="text-xs uppercase tracking-widest text-muted-foreground">
         {pointsLabel}
       </p>
+    </div>
+  );
+}
+
+/**
+ * All decades on one line, each century in its color (as on the phones);
+ * at the reveal the right decade lights up and the rest fade.
+ */
+function DecadeLine({ correctDecade }: { correctDecade: number | null }) {
+  return (
+    <div
+      className="grid w-full max-w-6xl gap-1 lg:gap-1.5"
+      style={{ gridTemplateColumns: `repeat(${DECADES.length}, minmax(0, 1fr))` }}
+    >
+      {DECADES.map((decade) => {
+        const style = centuryStyle(decade);
+        const correct = correctDecade === decade;
+        const faded = correctDecade !== null && !correct;
+        return (
+          <div
+            key={decade}
+            className={`flex h-12 items-center justify-center rounded-md border font-heading text-[10px] font-black tabular-nums transition-opacity duration-500 sm:text-sm lg:h-16 lg:text-xl ${
+              correct ? style.picked : style.idle
+            } ${faded ? "opacity-30" : ""}`}
+          >
+            {decade}
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -61,6 +92,8 @@ export function DecadeYearDisplay({
           {questionText}
         </h2>
       </div>
+
+      <DecadeLine correctDecade={reveal ? correctDecade : null} />
 
       <div className="grid w-full max-w-4xl gap-4 md:grid-cols-2">
         <ScoreCard

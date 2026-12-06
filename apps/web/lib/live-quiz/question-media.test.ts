@@ -1,7 +1,9 @@
 import {
+  blurUntilRevealStyle,
   mediaKeysToPreload,
   optionImageKeys,
   questionMedia,
+  questionMediaBlurPx,
 } from "./question-media";
 
 const row = (over: Partial<Parameters<typeof questionMedia>[0]> = {}) => ({
@@ -79,5 +81,46 @@ describe("mediaKeysToPreload", () => {
         optionImages: null,
       })
     ).toEqual([]);
+  });
+});
+
+describe("questionMediaBlurPx", () => {
+  it("takes the blur of the row the picture comes from", () => {
+    const blurredBlock = row({
+      questionType: "block",
+      mediaUrl: "quiz-images/b.png",
+      mediaType: "image",
+      mediaBlurPx: 30,
+    });
+    expect(
+      questionMediaBlurPx(
+        row({ mediaUrl: "quiz-images/a.png", mediaType: "image", mediaBlurPx: 24 })
+      )
+    ).toBe(24);
+    expect(questionMediaBlurPx(row(), blurredBlock)).toBe(30);
+    // Own sharp picture wins over a blurred block picture.
+    expect(
+      questionMediaBlurPx(
+        row({ mediaUrl: "quiz-images/a.png", mediaType: "image" }),
+        blurredBlock
+      )
+    ).toBeNull();
+  });
+
+  it("never blurs audio, video or nothing", () => {
+    expect(
+      questionMediaBlurPx(
+        row({ mediaUrl: "quiz-video/a.mp4", mediaType: "video", mediaBlurPx: 24 })
+      )
+    ).toBeNull();
+    expect(questionMediaBlurPx(row({ mediaBlurPx: 24 }))).toBeNull();
+  });
+});
+
+describe("blurUntilRevealStyle", () => {
+  it("blurs before the reveal and clears at it", () => {
+    expect(blurUntilRevealStyle(24, false)?.filter).toBe("blur(24px)");
+    expect(blurUntilRevealStyle(24, true)?.filter).toBe("blur(0px)");
+    expect(blurUntilRevealStyle(null, false)).toBeUndefined();
   });
 });

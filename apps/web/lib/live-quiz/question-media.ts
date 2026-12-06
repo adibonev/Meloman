@@ -6,6 +6,7 @@ export type MediaRow = {
   questionType: string;
   mediaUrl: string | null;
   mediaType: MediaKind | null;
+  mediaBlurPx?: number | null;
 };
 
 function mediaOf(row: MediaRow): { kind: MediaKind; key: string } | null {
@@ -28,6 +29,34 @@ export function questionMedia(
   block: MediaRow | null = null
 ): { kind: MediaKind; key: string } | null {
   return mediaOf(question) ?? (block ? mediaOf(block) : null);
+}
+
+/**
+ * How blurred the question's picture is until the reveal, in px, or null
+ * for a sharp one. It follows the row the picture comes from (own or
+ * block), and only pictures blur. Image-reveal questions draw their own.
+ */
+export function questionMediaBlurPx(
+  question: MediaRow,
+  block: MediaRow | null = null
+): number | null {
+  const source = mediaOf(question) ? question : block;
+  if (!source || mediaOf(source)?.kind !== "image") return null;
+  return source.mediaBlurPx ?? null;
+}
+
+/** CSS for a picture that stays blurred until the reveal. */
+export function blurUntilRevealStyle(
+  blurPx: number | null,
+  reveal: boolean
+): { filter: string; transform: string; transition: string } | undefined {
+  if (!blurPx) return undefined;
+  return {
+    filter: reveal ? "blur(0px)" : `blur(${blurPx}px)`,
+    // Slightly enlarged while blurred so the soft edges stay inside the frame.
+    transform: reveal ? "scale(1)" : "scale(1.04)",
+    transition: "filter 600ms ease-out, transform 600ms ease-out",
+  };
 }
 
 /** `option_images` as one key-or-null per option; [] when there are none. */

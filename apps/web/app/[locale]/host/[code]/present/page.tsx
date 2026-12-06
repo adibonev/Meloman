@@ -618,6 +618,8 @@ export default async function HostPresentPage({
                   signedUrl={extras.media.signedUrl}
                   questionId={currentQuestion.id}
                   active={row.status === "active"}
+                  reveal={row.status === "reveal"}
+                  blurPx={extras.media.blurPx}
                   endsAtMs={questionEndsAtMs}
                   serverNowMs={row.serverNowMs}
                   alt={questionText}

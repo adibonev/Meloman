@@ -40,7 +40,11 @@ type LobbyQuestion = {
   signedImageUrl: string | null;
   mediaBlurPx: number | null;
   mediaAttribution: string | null;
-  questionImage: { key: string; signedUrl: string } | null;
+  questionImage: {
+    key: string;
+    signedUrl: string;
+    blurPx: number | null;
+  } | null;
   // One image (or null) per option; [] when the options have none.
   optionImages: ({ key: string; signedUrl: string } | null)[];
   // The block a sub-question belongs to, and "2 of 4".
@@ -545,6 +549,8 @@ export function QuestionPanel({
           signedUrl={question.questionImage.signedUrl}
           alt={question.questionText}
           className="max-h-72 w-full rounded-md object-contain"
+          blurPx={question.questionImage.blurPx}
+          reveal={status === "reveal"}
         />
       )}
 

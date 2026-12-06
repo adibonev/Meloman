@@ -12,10 +12,17 @@ import {
   mediaKeysToPreload,
   optionImageKeys,
   questionMedia,
+  questionMediaBlurPx,
   type MediaKind,
 } from "@/lib/live-quiz/question-media";
 
-export type SignedMedia = { kind: MediaKind; key: string; signedUrl: string };
+export type SignedMedia = {
+  kind: MediaKind;
+  key: string;
+  signedUrl: string;
+  // Blurred until the reveal (pictures only); null = sharp.
+  blurPx: number | null;
+};
 
 export type QuestionExtras = {
   // The block a sub-question belongs to, and "2 of 4".
@@ -56,6 +63,7 @@ export async function loadQuestionExtras(
       subIndex: questions.subIndex,
       mediaUrl: questions.mediaUrl,
       mediaType: questions.mediaType,
+      mediaBlurPx: questions.mediaBlurPx,
       optionImages: questions.optionImages,
       roundOrderIndex: rounds.orderIndex,
     })
@@ -108,7 +116,14 @@ export async function loadQuestionExtras(
   return {
     blockText: block?.questionText ?? null,
     progress: subQuestionProgress(rows, current.id),
-    media: own && mediaUrl ? { ...own, signedUrl: mediaUrl } : null,
+    media:
+      own && mediaUrl
+        ? {
+            ...own,
+            signedUrl: mediaUrl,
+            blurPx: questionMediaBlurPx(current, block),
+          }
+        : null,
     optionImages: await Promise.all(
       optionImageKeys(current.optionImages).map(async (key) => {
         const signedUrl = key ? await sign(key) : null;

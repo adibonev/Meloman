@@ -7,6 +7,8 @@ export const QUESTION_TYPES = [
   "image_reveal",
   "lyric_blank",
   "decade",
+  "emoji",
+  "block",
 ] as const;
 
 export type QuestionType = (typeof QUESTION_TYPES)[number];
@@ -43,8 +45,8 @@ export type CreateMultipleChoiceQuestionInput = z.infer<
   typeof createMultipleChoiceQuestionSchema
 >;
 
-// Open-text answers are matched server-side via Levenshtein <= 2 against any
-// entry in `acceptableAnswers`. The first entry doubles as the canonical
+// Open-text answers are matched server-side by `isCloseTextAnswer`
+// (lib/live-quiz/grading.ts) against any entry in `acceptableAnswers`. The first entry doubles as the canonical
 // answer shown on the host's reveal screen.
 export const createOpenTextQuestionSchema = z.object({
   questionText: z.string().min(5, "questionTextMin").max(500, "questionTextMax"),
@@ -223,8 +225,13 @@ export type CreateLyricBlankQuestionInput = z.infer<
 // from it. Player guesses both at runtime — partial credit per CLAUDE.md
 // §3.1 Type 6: decade = 1 × pointsBase, exact year = 2 × pointsBase
 // (max 3 × pointsBase, since correct year implies correct decade).
+// The upper bound is the current year: no song is from the future. Shared
+// with the player-side schema (lib/schemas/play.ts) so the admin can't
+// author an answer that players are not allowed to type.
 export const DECADE_MIN_YEAR = 1900;
-export const DECADE_MAX_YEAR = 2030;
+export const DECADE_MAX_YEAR = new Date().getFullYear();
+// Decade buckets 1900, 1910, … up to the one holding the current year.
+export const DECADE_MAX = Math.floor(DECADE_MAX_YEAR / 10) * 10;
 
 export function decadeFromYear(year: number): number {
   return Math.floor(year / 10) * 10;
@@ -252,3 +259,64 @@ export const createDecadeQuestionSchema = z.object({
 export type CreateDecadeQuestionInput = z.infer<
   typeof createDecadeQuestionSchema
 >;
+
+// Betting ("question with bet"): the captain stakes 0..maxWager points
+// together with the answer. The host sets the maximum per question.
+export const MAX_WAGER_LIMIT = 100;
+
+export const wagerSettingsSchema = z.discriminatedUnion("isWager", [
+  z.object({ isWager: z.literal(false) }),
+  z.object({
+    isWager: z.literal(true),
+    maxWager: z.coerce
+      .number()
+      .int()
+      .min(1, "maxWagerMin")
+      .max(MAX_WAGER_LIMIT, "maxWagerMax"),
+  }),
+]);
+
+export type WagerSettings = z.infer<typeof wagerSettingsSchema>;
+
+// Emoji question: the prompt is only emoji (shown large), the answer is
+// free text graded like open text. Letters are refused so the prompt can't
+// spell the answer; digits stay allowed for keycaps such as "2️⃣".
+export const EMOJI_MAX_LENGTH = 60;
+
+export function isEmojiOnly(text: string): boolean {
+  return /\p{Extended_Pictographic}/u.test(text) && !/\p{L}/u.test(text);
+}
+
+export const createEmojiQuestionSchema = z.object({
+  emoji: z
+    .string()
+    .trim()
+    .max(EMOJI_MAX_LENGTH, "emojiMax")
+    .refine(isEmojiOnly, "emojiOnly"),
+  acceptableAnswers: z
+    .array(z.string().min(1, "answerMin").max(200, "answerMax"))
+    .min(1, "answersMin")
+    .max(20, "answersMax"),
+  timeLimitSeconds: z.coerce
+    .number()
+    .int()
+    .min(5, "timeLimitMin")
+    .max(120, "timeLimitMax"),
+  pointsBase: z.coerce
+    .number()
+    .int()
+    .min(1, "pointsMin")
+    .max(10, "pointsMax"),
+});
+
+export type CreateEmojiQuestionInput = z.infer<typeof createEmojiQuestionSchema>;
+
+// Block: a container of sub-questions. Only its shared prompt is authored
+// here; each sub-question is a normal multiple-choice row under it.
+export const createBlockQuestionSchema = z.object({
+  questionText: z.string().min(5, "questionTextMin").max(500, "questionTextMax"),
+});
+
+// Defaults for a block's sub-questions (plan: 4 × 10 s, 2 points each).
+export const SUB_QUESTION_DEFAULT_SECONDS = 10;
+export const SUB_QUESTION_DEFAULT_POINTS = 2;

@@ -9,6 +9,14 @@ import { BlurredImage } from "@/components/live/blurred-image";
 import { TimerCountdown } from "@/components/live/timer-countdown";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DecadeTimeline } from "@/components/live/decade-timeline";
+import { EmojiDisplay } from "@/components/live/emoji-display";
+import { PreloadedImage } from "@/components/live/question-media";
+import {
+  DECADE_MAX_YEAR,
+  DECADE_MIN_YEAR,
+  decadeFromYear,
+} from "@/lib/schemas/question";
 import { submitAnswerAction } from "../actions";
 
 type QuestionType =
@@ -17,7 +25,8 @@ type QuestionType =
   | "audio"
   | "image_reveal"
   | "lyric_blank"
-  | "decade";
+  | "decade"
+  | "emoji";
 
 type LobbyQuestion = {
   id: string;
@@ -31,6 +40,14 @@ type LobbyQuestion = {
   signedImageUrl: string | null;
   mediaBlurPx: number | null;
   mediaAttribution: string | null;
+  questionImage: { key: string; signedUrl: string } | null;
+  // One image (or null) per option; [] when the options have none.
+  optionImages: ({ key: string; signedUrl: string } | null)[];
+  // The block a sub-question belongs to, and "2 of 4".
+  blockText: string | null;
+  progress: { index: number; total: number } | null;
+  // Set on betting questions only.
+  maxWager: number | null;
 };
 
 type AnswerErrorKey =
@@ -44,18 +61,16 @@ type AnswerErrorKey =
   | "questionClosed"
   | "alreadySubmitted"
   | "unsupportedQuestionType"
+  | "invalidWager"
   | "generic";
 
 const TEXT_QUESTION_TYPES: readonly QuestionType[] = [
   "open_text",
   "audio",
   "image_reveal",
+  "emoji",
 ];
 
-const DECADE_OPTIONS = Array.from(
-  { length: 14 },
-  (_, index) => 1900 + index * 10
-);
 
 type LeaderboardEntry = {
   id: string;
@@ -74,6 +89,8 @@ export type TeamResult = {
   // lyric_blank, {decade, year} for decade. Used to render per-type
   // breakdown on reveal.
   submittedAnswer: unknown;
+  // Stake on a betting question, else null.
+  wager: number | null;
 };
 
 function TeamResultBanner({
@@ -112,6 +129,13 @@ function TeamResultBanner({
     });
   }
 
+  const wagerLine =
+    result.wager !== null ? (
+      <p className="text-xs text-muted-foreground">
+        {t("resultWager", { wager: result.wager })}
+      </p>
+    ) : null;
+
   if (result.isCorrect || result.pointsAwarded > 0) {
     return (
       <div className="space-y-1 rounded-md border border-emerald-400/50 bg-emerald-400/10 px-4 py-3 text-center">
@@ -126,6 +150,7 @@ function TeamResultBanner({
         {breakdown && (
           <p className="text-xs text-emerald-200/80">{breakdown}</p>
         )}
+        {wagerLine}
         {question.correctAnswerLabel && (
           <p className="text-xs text-muted-foreground">
             {t("correctAnswer", { answer: question.correctAnswerLabel })}
@@ -140,6 +165,12 @@ function TeamResultBanner({
       <p className="font-heading text-lg uppercase tracking-wider text-destructive">
         {t("resultWrongHeading")}
       </p>
+      {result.pointsAwarded < 0 && (
+        <p className="text-sm text-destructive">
+          {t("resultPointsLost", { points: -result.pointsAwarded })}
+        </p>
+      )}
+      {wagerLine}
       {breakdown && (
         <p className="text-xs text-muted-foreground">{breakdown}</p>
       )}
@@ -309,21 +340,36 @@ export function QuestionPanel({
   const [lyricAnswers, setLyricAnswers] = useState<string[]>(
     Array.from({ length: Math.max(1, question?.blankCount ?? 1) }, () => "")
   );
-  const [decade, setDecade] = useState("1970");
+  const [decade, setDecade] = useState("");
   const [year, setYear] = useState("");
+  const [wager, setWager] = useState("");
   const [isPending, startTransition] = useTransition();
 
   // Year input is constrained to the selected decade. If the captain switches
   // decade after typing a year, we clear the year so they don't submit a
   // self-contradictory guess (e.g. decade 1970 + year 1985).
-  const decadeNum = Number(decade);
-  const decadeStart = Number.isFinite(decadeNum) ? decadeNum : 1970;
-  const decadeEnd = decadeStart + 9;
+  const decadeStart = decade === "" ? null : Number(decade);
+  const decadeEnd = decadeStart === null ? null : decadeStart + 9;
   const yearNum = Number(year);
   const yearOutsideDecade =
     year !== "" &&
+    decadeStart !== null &&
+    decadeEnd !== null &&
     Number.isFinite(yearNum) &&
     (yearNum < decadeStart || yearNum > decadeEnd);
+
+  // Typing a full year picks its decade, so the captain needs one field.
+  function handleYearChange(value: string) {
+    setYear(value);
+    const typed = Number(value);
+    if (
+      /^\d{4}$/.test(value) &&
+      typed >= DECADE_MIN_YEAR &&
+      typed <= DECADE_MAX_YEAR
+    ) {
+      setDecade(String(decadeFromYear(typed)));
+    }
+  }
 
   function handleDecadeChange(value: string) {
     setDecade(value);
@@ -343,6 +389,7 @@ export function QuestionPanel({
     setErrorKey(null);
     setPendingOptionIndex(optionIndex);
     formData.set("questionType", question.questionType);
+    if (question.maxWager !== null) formData.set("wager", wager);
 
     startTransition(async () => {
       const result = await submitAnswerAction(code, formData);
@@ -457,7 +504,9 @@ export function QuestionPanel({
             {status === "active" ? t("activeQuestion") : t("revealQuestion")}
           </span>
           <span className="text-muted-foreground">
-            {t("points", { points: question.maxPoints })}
+            {question.maxWager !== null
+              ? t("wagerBadge", { max: question.maxWager })
+              : t("points", { points: question.maxPoints })}
           </span>
         </div>
         <TimerCountdown
@@ -468,10 +517,36 @@ export function QuestionPanel({
           label={t("timerRemaining")}
           serverNowMs={serverNowMs}
         />
-        <h2 className="font-heading text-3xl font-black uppercase tracking-wider sm:text-4xl">
-          {question.questionText}
-        </h2>
+        {(question.blockText || question.progress) && (
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
+            {[
+              question.blockText,
+              question.progress && t("subQuestion", question.progress),
+            ]
+              .filter(Boolean)
+              .join(" · ")}
+          </p>
+        )}
+        {question.questionType === "emoji" ? (
+          <EmojiDisplay
+            emoji={question.questionText}
+            className="text-center text-6xl sm:text-7xl"
+          />
+        ) : (
+          <h2 className="font-heading text-3xl font-black uppercase tracking-wider sm:text-4xl">
+            {question.questionText}
+          </h2>
+        )}
       </div>
+
+      {question.questionImage && (
+        <PreloadedImage
+          mediaKey={question.questionImage.key}
+          signedUrl={question.questionImage.signedUrl}
+          alt={question.questionText}
+          className="max-h-72 w-full rounded-md object-contain"
+        />
+      )}
 
       {question.questionType === "image_reveal" && question.signedImageUrl && (
         <BlurredImage
@@ -483,27 +558,84 @@ export function QuestionPanel({
         />
       )}
 
-      {question.questionType === "multiple_choice" && (
-        <div className="grid gap-3">
-          {question.options.map((option, index) => (
-            <Button
-              key={`${question.id}-${option}`}
-              type="button"
-              variant="outline"
-              disabled={!canSubmit || isPending}
-              onClick={() => submitMultipleChoice(index)}
-              className="h-auto justify-start whitespace-normal py-4 text-left text-base"
-            >
-              {isPending && pendingOptionIndex === index
-                ? t("submittingAnswer")
-                : option}
-            </Button>
-          ))}
-        </div>
-      )}
+      {question.questionType === "multiple_choice" &&
+        question.optionImages.length === 0 && (
+          <div className="grid gap-3">
+            {question.options.map((option, index) => (
+              <Button
+                key={`${question.id}-${option}`}
+                type="button"
+                variant="outline"
+                disabled={!canSubmit || isPending}
+                onClick={() => submitMultipleChoice(index)}
+                className="h-auto justify-start whitespace-normal py-4 text-left text-base"
+              >
+                {isPending && pendingOptionIndex === index
+                  ? t("submittingAnswer")
+                  : option}
+              </Button>
+            ))}
+          </div>
+        )}
+
+      {question.questionType === "multiple_choice" &&
+        question.optionImages.length > 0 && (
+          <div className="grid grid-cols-2 gap-3">
+            {question.options.map((option, index) => {
+              const image = question.optionImages[index] ?? null;
+              return (
+                <button
+                  key={`${question.id}-${option}`}
+                  type="button"
+                  disabled={!canSubmit || isPending}
+                  onClick={() => submitMultipleChoice(index)}
+                  className="flex flex-col overflow-hidden rounded-lg border border-border bg-background text-left transition-colors hover:border-foreground/40 disabled:opacity-60"
+                >
+                  {image ? (
+                    <PreloadedImage
+                      mediaKey={image.key}
+                      signedUrl={image.signedUrl}
+                      alt={option}
+                      className="aspect-square w-full object-cover"
+                    />
+                  ) : (
+                    <span className="aspect-square w-full bg-muted/30" />
+                  )}
+                  <span className="flex items-center gap-2 px-3 py-2 text-sm font-medium">
+                    <span className="font-heading font-black">
+                      {String.fromCharCode(65 + index)}
+                    </span>
+                    {isPending && pendingOptionIndex === index
+                      ? t("submittingAnswer")
+                      : option}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
       {showTextInput && (
         <form onSubmit={submitTextAnswer} className="space-y-2">
+          {question.maxWager !== null && (
+            <div className="space-y-1 rounded-md border border-amber-400/40 bg-amber-400/5 p-3">
+              <Label htmlFor="wager-answer">
+                {t("wagerLabel", { max: question.maxWager })}
+              </Label>
+              <Input
+                id="wager-answer"
+                type="number"
+                inputMode="numeric"
+                min={0}
+                max={question.maxWager}
+                value={wager}
+                onChange={(event) => setWager(event.target.value)}
+                disabled={!canSubmit || isPending}
+                className="h-11 text-base"
+              />
+              <p className="text-xs text-muted-foreground">{t("wagerHint")}</p>
+            </div>
+          )}
           <Label htmlFor="text-answer" className="sr-only">
             {t("textAnswerLabel")}
           </Label>
@@ -561,55 +693,46 @@ export function QuestionPanel({
 
       {question.questionType === "decade" && (
         <form onSubmit={submitDecadeAnswer} className="space-y-3">
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1">
-              <Label htmlFor="decade-answer">{t("decadeLabel")}</Label>
-              <select
-                id="decade-answer"
-                value={decade}
-                onChange={(event) => handleDecadeChange(event.target.value)}
-                disabled={!canSubmit || isPending}
-                className="h-11 w-full rounded-lg border border-border bg-background px-3 text-base"
-              >
-                {DECADE_OPTIONS.map((option) => (
-                  <option key={option} value={option}>
-                    {option}s
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="year-answer">
-                {t("yearLabelWithRange", {
+          <div className="space-y-1">
+            <Label>{t("decadeLabel")}</Label>
+            <DecadeTimeline
+              value={decadeStart}
+              onChange={(value) => handleDecadeChange(String(value))}
+              disabled={!canSubmit || isPending}
+              centuryLabel={(century) => t("centuryLabel", { century })}
+            />
+          </div>
+          <div className="space-y-1">
+            <Label htmlFor="year-answer">{t("yearOptionalLabel")}</Label>
+            <Input
+              id="year-answer"
+              type="number"
+              inputMode="numeric"
+              min={DECADE_MIN_YEAR}
+              max={DECADE_MAX_YEAR}
+              value={year}
+              onChange={(event) => handleYearChange(event.target.value)}
+              disabled={!canSubmit || isPending}
+              autoComplete="off"
+              className="h-11 text-base"
+            />
+            <p className="text-xs text-muted-foreground">
+              {t("yearAutoDecadeHint")}
+            </p>
+            {yearOutsideDecade && decadeStart !== null && (
+              <p className="text-xs text-destructive">
+                {t("yearOutsideDecadeHint", {
                   start: decadeStart,
-                  end: decadeEnd,
+                  end: decadeStart + 9,
                 })}
-              </Label>
-              <Input
-                id="year-answer"
-                type="number"
-                inputMode="numeric"
-                min={decadeStart}
-                max={decadeEnd}
-                value={year}
-                onChange={(event) => setYear(event.target.value)}
-                disabled={!canSubmit || isPending}
-                autoComplete="off"
-                className="h-11 text-base"
-              />
-              {yearOutsideDecade && (
-                <p className="text-xs text-destructive">
-                  {t("yearOutsideDecadeHint", {
-                    start: decadeStart,
-                    end: decadeEnd,
-                  })}
-                </p>
-              )}
-            </div>
+              </p>
+            )}
           </div>
           <Button
             type="submit"
-            disabled={!canSubmit || isPending || yearOutsideDecade}
+            disabled={
+              !canSubmit || isPending || yearOutsideDecade || decade === ""
+            }
             className="h-12 w-full text-base"
           >
             {isPending ? t("submittingAnswer") : t("submitAnswer")}

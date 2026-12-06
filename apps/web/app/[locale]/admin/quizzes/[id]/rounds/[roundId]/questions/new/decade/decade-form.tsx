@@ -17,6 +17,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SpotifySearch } from "@/components/admin/spotify-search";
 import type { SpotifyTrack } from "@/lib/spotify";
+import {
+  appendMediaField,
+  MediaField,
+  type QuestionMediaValue,
+} from "@/components/admin/media-field";
 
 type ValidationKey =
   | "questionTextMin"
@@ -45,10 +50,14 @@ export function DecadeForm({
     | "forbidden"
     | "invalidData"
     | "roundNotFound"
+    | "invalidMedia"
+    | "blockNotFound"
     | "generic"
     | null
   >(null);
   const [isPending, startTransition] = useTransition();
+  const [media, setMedia] = useState<QuestionMediaValue | null>(null);
+  const [uploading, setUploading] = useState(false);
 
   const {
     control,
@@ -98,6 +107,7 @@ export function DecadeForm({
       formData.set("correctYear", String(data.correctYear));
       formData.set("timeLimitSeconds", String(data.timeLimitSeconds));
       formData.set("pointsBase", String(data.pointsBase));
+      appendMediaField(formData, media);
       const result = await createDecadeQuestionAction(
         quizId,
         roundId,
@@ -198,13 +208,22 @@ export function DecadeForm({
         </div>
       </div>
 
+      <MediaField
+        kinds={["video", "audio", "image"]}
+        value={media}
+        onChange={setMedia}
+        onBusyChange={setUploading}
+        label={t("questionMediaLabel")}
+        hint={t("questionMediaHint")}
+      />
+
       {serverErrorKey && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {t(`errors.${serverErrorKey}`)}
         </p>
       )}
 
-      <Button type="submit" size="lg" disabled={isPending}>
+      <Button type="submit" size="lg" disabled={isPending || uploading}>
         {isPending ? t("submitting") : t("submit")}
       </Button>
     </form>

@@ -1,7 +1,7 @@
 import {
   gradeAnswer,
   isCloseTextAnswer,
-  levenshteinDistance,
+  typoDistance,
   normalizeAnswer,
   type QuestionForGrading,
 } from "./grading";
@@ -35,10 +35,50 @@ describe("live quiz grading", () => {
     expect(isCloseTextAnswer("   ", ["Freddie Mercury"])).toBe(false);
   });
 
+  it("treats & as 'and' and ignores a leading English article", () => {
+    expect(normalizeAnswer("Simon & Garfunkel")).toBe("simon and garfunkel");
+    expect(isCloseTextAnswer("Beatles", ["The Beatles"])).toBe(true);
+    expect(isCloseTextAnswer("the beatles", ["Beatles"])).toBe(true);
+    expect(isCloseTextAnswer("A-ha", ["a-ha"])).toBe(true);
+  });
+
+  it("ignores spaces and punctuation between words", () => {
+    expect(isCloseTextAnswer("ACDC", ["AC/DC"])).toBe(true);
+    expect(isCloseTextAnswer("Guns N Roses", ["Guns N' Roses"])).toBe(true);
+  });
+
+  it("allows one typo only on longer answers", () => {
+    // Under 9 letters: must be exact.
+    expect(isCloseTextAnswer("Qeen", ["Queen"])).toBe(false);
+    expect(isCloseTextAnswer("Abba", ["Aqua"])).toBe(false);
+    expect(isCloseTextAnswer("Titanik", ["Титаник", "Titanic"])).toBe(false);
+    // 9+ letters: one typo is fine, two are not.
+    expect(isCloseTextAnswer("Terminatr", ["Terminator"])).toBe(true);
+    expect(isCloseTextAnswer("Termnatr", ["Terminator"])).toBe(false);
+  });
+
+  it("accepts every listed language variant", () => {
+    expect(isCloseTextAnswer("Титаник", ["Titanic", "Титаник"])).toBe(true);
+    expect(isCloseTextAnswer("titanic", ["Titanic", "Титаник"])).toBe(true);
+  });
+
   it("calculates edit distance for typo-sensitive text grading", () => {
-    expect(levenshteinDistance("queen", "queen")).toBe(0);
-    expect(levenshteinDistance("fredie", "freddie")).toBe(1);
-    expect(levenshteinDistance("bowie", "queen")).toBeGreaterThan(2);
+    expect(typoDistance("queen", "queen")).toBe(0);
+    expect(typoDistance("fredie", "freddie")).toBe(1);
+    expect(typoDistance("bowie", "queen")).toBeGreaterThan(2);
+  });
+
+  it("counts a swap of two adjacent letters as one typo", () => {
+    expect(typoDistance("garfunkle", "garfunkel")).toBe(1);
+    expect(typoDistance("ab", "ba")).toBe(1);
+    expect(
+      isCloseTextAnswer("Simon and garfunkle", ["Simon & Garfunkel"])
+    ).toBe(true);
+    expect(isCloseTextAnswer("Termniator", ["Terminator"])).toBe(true);
+    // A swap plus another slip is still two typos.
+    expect(isCloseTextAnswer("Termniatr", ["Terminator"])).toBe(false);
+    // Short answers stay exact, swap or not.
+    expect(isCloseTextAnswer("Qeuen", ["Queen"])).toBe(false);
   });
 
   it("grades multiple choice answers exactly", () => {
@@ -238,6 +278,34 @@ describe("live quiz grading", () => {
     });
   });
 
+  it("awards the decade point when the year is left empty", () => {
+    expect(
+      gradeAnswer(
+        question({
+          questionType: "decade",
+          correctAnswer: 1997,
+          pointsBase: 1,
+        }),
+        { questionType: "decade", decade: 1990 }
+      )
+    ).toMatchObject({
+      submittedAnswer: { decade: 1990 },
+      isCorrect: false,
+      pointsAwarded: 1,
+    });
+
+    expect(
+      gradeAnswer(
+        question({
+          questionType: "decade",
+          correctAnswer: 1997,
+          pointsBase: 1,
+        }),
+        { questionType: "decade", decade: 1990, year: 1997 }
+      )
+    ).toMatchObject({ isCorrect: true, pointsAwarded: 3 });
+  });
+
   it("rejects mismatched submitted question types", () => {
     expect(
       gradeAnswer(
@@ -245,5 +313,21 @@ describe("live quiz grading", () => {
         { questionType: "open_text", textAnswer: "Queen" }
       )
     ).toBeNull();
+  });
+});
+
+describe("emoji questions", () => {
+  it("are graded like open text", () => {
+    const result = gradeAnswer(
+      {
+        id: "e1",
+        questionType: "emoji",
+        correctAnswer: "Home Alone",
+        acceptableAnswers: ["Сам вкъщи"],
+        pointsBase: 2,
+      },
+      { questionType: "emoji", textAnswer: "сам вкъщи" }
+    );
+    expect(result).toMatchObject({ isCorrect: true, pointsAwarded: 2 });
   });
 });

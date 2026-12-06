@@ -1,4 +1,6 @@
 import {
+  type AnyPgColumn,
+  boolean,
   index,
   integer,
   jsonb,
@@ -16,7 +18,16 @@ export const questionTypeEnum = pgEnum("question_type", [
   "image_reveal",
   "lyric_blank",
   "decade",
+  // Question shown only as a row of emoji, answered as open text.
+  "emoji",
+  // Container of sub-questions (e.g. "Question 6" with 4 parts). Holds the
+  // shared prompt and media; never played or answered itself.
+  "block",
 ]);
+
+// What `media_url` holds. Null on older rows, where the question type
+// implies it (audio -> audio, image_reveal -> image).
+export const mediaTypeEnum = pgEnum("media_type", ["image", "audio", "video"]);
 
 export const questions = pgTable(
   "questions",
@@ -29,6 +40,7 @@ export const questions = pgTable(
     questionType: questionTypeEnum("question_type").notNull(),
     questionText: text("question_text").notNull(),
     mediaUrl: text("media_url"),
+    mediaType: mediaTypeEnum("media_type"),
     mediaSource: text("media_source"),
     mediaAttribution: text("media_attribution"),
     // Image-reveal questions only. Pixels of CSS blur applied during the
@@ -40,6 +52,10 @@ export const questions = pgTable(
     spotifyUri: text("spotify_uri"),
     youtubeUrl: text("youtube_url"),
     options: jsonb("options"),
+    // Multiple choice only: one image URL per option, same order as
+    // `options` (null where an option has no image). Kept apart from
+    // `options` so every reader of the plain text options stays as is.
+    optionImages: jsonb("option_images"),
     correctAnswer: jsonb("correct_answer").notNull(),
     acceptableAnswers: jsonb("acceptable_answers"),
     // Optional per-question localisation overlay. Base columns above
@@ -50,10 +66,26 @@ export const questions = pgTable(
     translations: jsonb("translations"),
     timeLimitSeconds: integer("time_limit_seconds").notNull().default(20),
     pointsBase: integer("points_base").notNull().default(1),
+    // A block question (e.g. "Question 6" with 4 sub-questions) is a parent
+    // row that is never played itself; each sub-question is its own row
+    // with its own timer, points and answer, so UNIQUE(team, question) and
+    // the session state machine stay unchanged.
+    parentQuestionId: uuid("parent_question_id").references(
+      (): AnyPgColumn => questions.id,
+      { onDelete: "cascade" }
+    ),
+    subIndex: integer("sub_index"),
+    // Betting: the captain stakes 0..max_wager points with the answer.
+    // Correct = +wager, wrong = -wager (never below 0 total).
+    isWager: boolean("is_wager").notNull().default(false),
+    maxWager: integer("max_wager"),
     // FK to stories.id will be added in Sprint 5 once the stories table exists.
     linkedStoryId: uuid("linked_story_id"),
   },
-  (table) => [index("questions_round_idx").on(table.roundId)]
+  (table) => [
+    index("questions_round_idx").on(table.roundId),
+    index("questions_parent_idx").on(table.parentQuestionId),
+  ]
 );
 
 export type Question = typeof questions.$inferSelect;

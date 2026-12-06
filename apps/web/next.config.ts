@@ -9,6 +9,15 @@ const dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const nextConfig: NextConfig = {
   transpilePackages: ["@meloman/db", "@meloman/shared"],
+  // Testing a live quiz from a real phone means opening the dev server by
+  // its LAN address (http://192.168.x.x:3000). Next blocks dev resources
+  // (hot reload) for any host but localhost, and the phone then reloads
+  // forever. List extra dev hosts here, comma-separated, e.g.
+  // DEV_ALLOWED_ORIGINS=192.168.1.3. Dev only; ignored by `next build`.
+  allowedDevOrigins: (process.env.DEV_ALLOWED_ORIGINS ?? "")
+    .split(",")
+    .map((origin) => origin.trim())
+    .filter(Boolean),
   // Pin Turbopack's workspace root to the monorepo, so it ignores the
   // unrelated `package-lock.json` sitting in the user's home folder.
   turbopack: {

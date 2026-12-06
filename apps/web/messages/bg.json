@@ -230,7 +230,10 @@
     "answersMaxBlank": "Не повече от 10 blanks в един въпрос",
     "blanksCountMismatch": "Броят на отговорите не съвпада с броя на ___ в текста",
     "yearMin": "Годината трябва да е поне 1900",
-    "yearMax": "Годината не може да е по-голяма от 2030",
+    "yearMax": "Годината не може да е в бъдещето",
+    "wagerInvalid": "Залогът трябва да е цяло число",
+    "wagerMin": "Залогът не може да е отрицателен",
+    "wagerMax": "Залогът е над максимума за този въпрос",
     "blurMin": "Размазването трябва да е поне 2px",
     "blurMax": "Размазването не може да е повече от 80px",
     "advancementTopNMin": "Броят преминаващи отбори не може да е отрицателен",
@@ -246,7 +249,11 @@
     "teamNameMax": "Името на отбора не може да е повече от 40 символа",
     "deviceFingerprintInvalid": "Невалидно устройство. Опресни страницата.",
     "teamIdInvalid": "Невалиден отбор. Опитай пак.",
-    "optionIndexInvalid": "Невалидна опция за отговор. Опитай пак."
+    "optionIndexInvalid": "Невалидна опция за отговор. Опитай пак.",
+    "emojiOnly": "Само емоджита, без букви.",
+    "emojiMax": "Твърде много емоджита.",
+    "maxWagerMin": "Максималният залог трябва да е поне 1.",
+    "maxWagerMax": "Максималният залог е до 100."
   },
   "Admin": {
     "panelLabel": "Admin Panel",
@@ -313,7 +320,11 @@
     "delete": "Изтрий",
     "deleteConfirm": "Сигурен ли си? Куизът ще бъде скрит от списъците.",
     "deleting": "Триене...",
-    "deleteError": "Триенето не успя. Опитай отново."
+    "deleteError": "Триенето не успя. Опитай отново.",
+    "fromTemplate": "Създай от шаблон",
+    "fromTemplateConfirm": "Ще се създаде чернова „Кино и музика 2026“ със 7 рунда и блок „Въпрос 6“ в първия. Въпросите ги добавяш после. Продължи?",
+    "fromTemplateCreating": "Създавам...",
+    "fromTemplateError": "Шаблонът не се създаде. Опитай отново."
   },
   "AdminNewQuiz": {
     "title": "Нов quiz",
@@ -407,7 +418,9 @@
       "audio": "Аудио",
       "image_reveal": "Image Reveal",
       "lyric_blank": "Lyric Fill-in",
-      "decade": "Decade/Year"
+      "decade": "Decade/Year",
+      "emoji": "Емоджита",
+      "block": "Блок"
     },
     "questionMeta": "{seconds} сек · {points} т.",
     "moveQuestionUp": "Премести въпроса нагоре",
@@ -440,7 +453,11 @@
       "guestVideoWrongType": "Поддържат се само MP4 файлове.",
       "uploadFailed": "Качването в R2 се провали. Опитай отново.",
       "generic": "Нещо се обърка. Опитай отново."
-    }
+    },
+    "addSubQuestion": "+ Подвъпрос",
+    "subQuestionsEmpty": "Още няма подвъпроси.",
+    "wagerBadge": "залог до {max}",
+    "mediaBadge": "{kind}"
   },
   "AdminNewRound": {
     "title": "Нов рунд",
@@ -502,6 +519,14 @@
       "decade": {
         "name": "Decade / Year",
         "description": "Player познава десетилетие и/или конкретна година."
+      },
+      "emoji": {
+        "name": "Емоджита",
+        "description": "Въпросът е само емоджита, показани едро. Отговорът е свободен текст."
+      },
+      "block": {
+        "name": "Блок с подвъпроси",
+        "description": "Група от подвъпроси с избор (напр. 4 по 10 сек), играни един след друг."
       }
     },
     "questionTextLabel": "Текст на въпроса",
@@ -545,8 +570,8 @@
     "blurHint": "По-малки стойности → по-разпознаваема снимка. Препоръчително: 16-30px за лесни въпроси, 30-50px за трудни.",
     "blurPreviewOriginal": "Оригинал",
     "blurPreviewBlurred": "С {blur}px размазване",
-    "audioFileLabel": "MP3 клип",
-    "audioFileHint": "Препоръчително 5–30 сек. Само .mp3 файлове, до 6 MB. Аудиото се качва в Cloudflare R2 и се възпроизвежда през сигнатиран URL.",
+    "audioFileLabel": "Аудио клип (MP3 или M4A)",
+    "audioFileHint": "Препоръчително 5–30 сек. Файлове .mp3 или .m4a, до 15 MB. Качва се директно в Cloudflare R2 и се възпроизвежда през сигнатиран URL.",
     "audioDuration": "Засечена продължителност: {seconds} сек (макс {max})",
     "audioOverRecommended": "Файлът надхвърля препоръчителните 30 сек. По време на quiz клипът ще бъде отрязан до времето за отговор.",
     "audioSilenceWarning": "Файлът е {fileDuration} сек, а времето за отговор е {timeLimit} сек — последните {silenceSeconds} сек ще са тишина.",
@@ -566,16 +591,33 @@
       "forbidden": "Нямаш права да добавяш въпроси.",
       "invalidData": "Невалидни данни. Провери полетата.",
       "roundNotFound": "Този рунд не съществува.",
-      "audioMissing": "Прикачи MP3 файл.",
-      "audioTooLarge": "Файлът е твърде голям. Лимит: 6 MB.",
-      "audioWrongType": "Само .mp3 файлове са разрешени.",
+      "audioMissing": "Прикачи аудио файл (MP3 или M4A).",
+      "audioTooLarge": "Файлът е твърде голям. Лимит: 15 MB.",
+      "audioWrongType": "Само MP3 или M4A файлове са разрешени.",
       "imageMissing": "Прикачи снимка.",
       "imageTooLarge": "Снимката е твърде голяма. Лимит: 6 MB.",
       "imageWrongType": "Само JPG, PNG или WebP са разрешени.",
       "wikipediaImageFailed": "Изтеглянето на снимка от Wikipedia не успя. Опитай друга или качи ръчно.",
       "uploadFailed": "Качването в R2 не успя. Опитай отново.",
-      "generic": "Нещо се обърка. Опитай отново."
-    }
+      "generic": "Нещо се обърка. Опитай отново.",
+      "invalidMedia": "Файлът не е качен успешно. Качи го отново.",
+      "blockNotFound": "Блокът не е намерен."
+    },
+    "titleEmoji": "Нов въпрос с емоджита",
+    "titleBlock": "Нов блок с подвъпроси",
+    "titleSubQuestion": "Нов подвъпрос",
+    "questionMediaLabel": "Медия към въпроса (по избор)",
+    "questionMediaHint": "Снимка, аудио или видео, което се показва или пуска с въпроса.",
+    "optionImageLabel": "Снимка за отговор {letter} (по избор)",
+    "emojiLabel": "Емоджита",
+    "emojiPlaceholder": "🎅🏠😱",
+    "emojiHint": "Само емоджита, без букви. Показват се едро на телевизора и на телефона.",
+    "wagerLabel": "Въпрос със залог",
+    "wagerHint": "Капитанът залага от 0 до максимума заедно с отговора. Верен отговор = +залог, грешен = −залог (общият резултат не пада под 0). Без залог = 0.",
+    "maxWagerLabel": "Максимален залог (точки)",
+    "blockTextLabel": "Общ текст на блока",
+    "blockHint": "Блокът събира подвъпроси, напр. „Въпрос 6: Познай филма по снимката“. Самият той не се играе: подвъпросите му се играят един след друг, всеки със свое време и точки.",
+    "subQuestionFor": "Подвъпрос {index} към: {block}"
   },
   "SpotifySearch": {
     "label": "Търси в Spotify",
@@ -708,8 +750,19 @@
       "questionClosed": "Времето за този въпрос изтече.",
       "alreadySubmitted": "Отборът ти вече изпрати отговор.",
       "unsupportedQuestionType": "Този отговор не може да бъде обработен за текущия въпрос. Опресни страницата и кажи на домакина, ако продължи.",
-      "generic": "Нещо се обърка. Опитай отново."
-    }
+      "generic": "Нещо се обърка. Опитай отново.",
+      "invalidWager": "Залогът трябва да е цяло число от 0 до максимума."
+    },
+    "wagerLabel": "Залог (0–{max} т.)",
+    "wagerHint": "Верен отговор печели залога, грешен го губи. Празно = 0.",
+    "resultPointsLost": "−{points} {points, plural, =1 {точка} other {точки}}",
+    "resultWager": "Залог: {wager} т.",
+    "subQuestion": "Подвъпрос {index}/{total}",
+    "yearOptionalLabel": "Точна година (по избор)",
+    "yearAutoDecadeHint": "Напиши годината и десетилетието се избира само.",
+    "centuryLabel": "{century}..",
+    "pickDecadeFirst": "Избери десетилетие.",
+    "wagerBadge": "Залог до {max} т."
   },
   "HostPresent": {
     "eyebrow": "Live presentation",
@@ -743,7 +796,9 @@
       "audio": "Аудио",
       "image_reveal": "Разкриване на изображение",
       "lyric_blank": "Липсващ текст",
-      "decade": "Десетилетие / година"
+      "decade": "Десетилетие / година",
+      "emoji": "Емоджи",
+      "block": "Блок"
     },
     "questionMeta": "{points, plural, =1 {1 точка} other {# точки}} - {seconds}s",
     "answersValue": "{answers}/{teams} отговорили",
@@ -788,7 +843,13 @@
       "answerNotFound": "Този отговор вече не съществува.",
       "wrongQuestionType": "Този тип въпрос не подлежи на ръчна оценка.",
       "generic": "Нещо се обърка. Опитай отново."
-    }
+    },
+    "subQuestion": "Подвъпрос {index}/{total}",
+    "unlockSound": "🔊 Включи звука",
+    "unlockSoundHint": "Браузърът спира звука, докато не цъкнеш веднъж на този екран.",
+    "wagerBadge": "Залог до {max} т.",
+    "playMedia": "▶ Пусни",
+    "wagerStake": "Залог {wager}"
   },
   "HostLobby": {
     "eyebrow": "Live session",
@@ -846,7 +907,9 @@
       "audio": "Аудио",
       "image_reveal": "Разкриване на изображение",
       "lyric_blank": "Липсващ текст",
-      "decade": "Десетилетие / година"
+      "decade": "Десетилетие / година",
+      "emoji": "Емоджи",
+      "block": "Блок"
     },
     "errors": {
       "unauthorized": "Не си логнат.",
@@ -1045,5 +1108,27 @@
     "previous": "Назад",
     "next": "Напред",
     "pageOf": "Страница {page} от {total}"
+  },
+  "AdminUpload": {
+    "progress": "Качване на файла: {percent}%"
+  },
+  "AdminMedia": {
+    "label": "Медия (по избор)",
+    "limit": "{kind} до {mb} MB",
+    "attached": "Качено: {kind}",
+    "remove": "Премахни",
+    "kinds": {
+      "image": "снимка",
+      "audio": "аудио",
+      "video": "видео"
+    },
+    "errors": {
+      "mediaMissing": "Изберете файл.",
+      "mediaTooLarge": "Файлът е твърде голям.",
+      "mediaWrongType": "Този тип файл не се приема тук.",
+      "uploadFailed": "Качването не успя. Опитай отново.",
+      "unauthorized": "Не си логнат.",
+      "forbidden": "Нямаш права да качваш файлове."
+    }
   }
 }

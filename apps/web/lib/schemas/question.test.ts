@@ -6,6 +6,9 @@ import {
   createOpenTextQuestionSchema,
   countLyricBlanks,
   decadeFromYear,
+  createEmojiQuestionSchema,
+  isEmojiOnly,
+  wagerSettingsSchema,
 } from "./question";
 
 const BASE_QUESTION = {
@@ -143,6 +146,62 @@ describe("question schemas", () => {
         ...BASE_QUESTION,
         correctYear: 1899,
       }).success
+    ).toBe(false);
+
+    // No song is from the future.
+    expect(
+      createDecadeQuestionSchema.safeParse({
+        ...BASE_QUESTION,
+        correctYear: new Date().getFullYear() + 1,
+      }).success
+    ).toBe(false);
+  });
+});
+
+describe("emoji questions", () => {
+  it("accepts emoji, ZWJ sequences, skin tones and keycaps", () => {
+    expect(isEmojiOnly("🎅🏠😱")).toBe(true);
+    expect(isEmojiOnly("👨‍👩‍👧 🦌")).toBe(true);
+    expect(isEmojiOnly("👍🏽❄️")).toBe(true);
+    expect(isEmojiOnly("2️⃣🐻")).toBe(true);
+  });
+
+  it("refuses letters and text without emoji", () => {
+    expect(isEmojiOnly("🎅 Home")).toBe(false);
+    expect(isEmojiOnly("Сам вкъщи")).toBe(false);
+    expect(isEmojiOnly("123")).toBe(false);
+    expect(isEmojiOnly("")).toBe(false);
+  });
+
+  it("validates the whole emoji question", () => {
+    const base = {
+      emoji: " 🎅🏠😱 ",
+      acceptableAnswers: ["Сам вкъщи", "Home Alone"],
+      timeLimitSeconds: "40",
+      pointsBase: "2",
+    };
+    const parsed = createEmojiQuestionSchema.safeParse(base);
+    expect(parsed.success && parsed.data.emoji).toBe("🎅🏠😱");
+    expect(
+      createEmojiQuestionSchema.safeParse({ ...base, emoji: "Home 🏠" })
+        .success
+    ).toBe(false);
+  });
+});
+
+describe("wager settings", () => {
+  it("needs a max stake only when betting is on", () => {
+    expect(wagerSettingsSchema.safeParse({ isWager: false }).success).toBe(
+      true
+    );
+    expect(
+      wagerSettingsSchema.safeParse({ isWager: true, maxWager: "10" })
+    ).toEqual({ success: true, data: { isWager: true, maxWager: 10 } });
+    expect(
+      wagerSettingsSchema.safeParse({ isWager: true, maxWager: 0 }).success
+    ).toBe(false);
+    expect(
+      wagerSettingsSchema.safeParse({ isWager: true, maxWager: 101 }).success
     ).toBe(false);
   });
 });

@@ -1,27 +1,13 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { db } from "@meloman/db";
 import { questions, quizzes, rounds } from "@meloman/db/schema";
 import { auth } from "@/auth";
 import { redirect } from "@/i18n/navigation";
-import { uploadObject } from "@/lib/r2";
-import {
-  IMAGE_ACCEPTED_MIME_TYPES,
-  IMAGE_MAX_SIZE_BYTES,
-  createImageRevealQuestionMetadataSchema,
-} from "@/lib/schemas/question";
-
-const EXTENSION_BY_MIME: Record<
-  (typeof IMAGE_ACCEPTED_MIME_TYPES)[number],
-  string
-> = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/webp": "webp",
-};
+import { createImageRevealQuestionMetadataSchema } from "@/lib/schemas/question";
+import { verifyUploadedMedia } from "@/lib/uploaded-media";
 
 export async function createImageRevealQuestionAction(
   quizId: string,
@@ -36,16 +22,14 @@ export async function createImageRevealQuestionAction(
     return { errorKey: "forbidden" as const };
   }
 
-  const imageFile = formData.get("imageFile");
-  if (!(imageFile instanceof File) || imageFile.size === 0) {
-    return { errorKey: "imageMissing" as const };
-  }
-  if (imageFile.size > IMAGE_MAX_SIZE_BYTES) {
+  // The browser already uploaded the image to R2 and sends only its key.
+  const key = formData.get("imageKey");
+  const mediaError = await verifyUploadedMedia("image", key);
+  if (mediaError === "mediaTooLarge") {
     return { errorKey: "imageTooLarge" as const };
   }
-  const mime = imageFile.type as (typeof IMAGE_ACCEPTED_MIME_TYPES)[number];
-  if (!IMAGE_ACCEPTED_MIME_TYPES.includes(mime)) {
-    return { errorKey: "imageWrongType" as const };
+  if (mediaError || typeof key !== "string") {
+    return { errorKey: "imageMissing" as const };
   }
 
   const rawAnswers = (formData.get("acceptableAnswers") ?? "").toString();
@@ -84,16 +68,6 @@ export async function createImageRevealQuestionAction(
     return { errorKey: "roundNotFound" as const };
   }
 
-  const ext = EXTENSION_BY_MIME[mime];
-  const key = `quiz-images/${randomUUID()}.${ext}`;
-  try {
-    const buffer = new Uint8Array(await imageFile.arrayBuffer());
-    await uploadObject(key, buffer, mime);
-  } catch (err) {
-    console.error("R2 image upload failed:", err);
-    return { errorKey: "uploadFailed" as const };
-  }
-
   const [{ maxOrder }] = await db
     .select({ maxOrder: sql<number | null>`max(${questions.orderIndex})` })
     .from(questions)
@@ -108,6 +82,7 @@ export async function createImageRevealQuestionAction(
     correctAnswer: parsed.data.acceptableAnswers[0],
     acceptableAnswers: parsed.data.acceptableAnswers,
     mediaUrl: key,
+    mediaType: "image",
     mediaSource: parsed.data.imageSource,
     mediaAttribution: parsed.data.imageAttribution ?? null,
     mediaBlurPx: parsed.data.blurPx,

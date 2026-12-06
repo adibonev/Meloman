@@ -230,7 +230,10 @@
     "answersMaxBlank": "No more than 10 blanks per question",
     "blanksCountMismatch": "Number of answers does not match the number of ___ in the text",
     "yearMin": "Year must be at least 1900",
-    "yearMax": "Year cannot be greater than 2030",
+    "yearMax": "Year cannot be in the future",
+    "wagerInvalid": "The wager must be a whole number",
+    "wagerMin": "The wager cannot be negative",
+    "wagerMax": "The wager is above this question's maximum",
     "blurMin": "Blur must be at least 2px",
     "blurMax": "Blur cannot be more than 80px",
     "advancementTopNMin": "Number of advancing teams cannot be negative",
@@ -246,7 +249,11 @@
     "teamNameMax": "Team name cannot be more than 40 characters",
     "deviceFingerprintInvalid": "Invalid device. Refresh the page.",
     "teamIdInvalid": "Invalid team. Try again.",
-    "optionIndexInvalid": "Invalid answer option. Try again."
+    "optionIndexInvalid": "Invalid answer option. Try again.",
+    "emojiOnly": "Emoji only, no letters.",
+    "emojiMax": "Too many emoji.",
+    "maxWagerMin": "The maximum stake must be at least 1.",
+    "maxWagerMax": "The maximum stake is at most 100."
   },
   "Admin": {
     "panelLabel": "Admin Panel",
@@ -313,7 +320,11 @@
     "delete": "Delete",
     "deleteConfirm": "Are you sure? The quiz will be hidden from the lists.",
     "deleting": "Deleting...",
-    "deleteError": "Delete failed. Please try again."
+    "deleteError": "Delete failed. Please try again.",
+    "fromTemplate": "Create from template",
+    "fromTemplateConfirm": "This creates a draft \"Кино и музика 2026\" with 7 rounds and a \"Question 6\" block in the first. You add the questions afterwards. Continue?",
+    "fromTemplateCreating": "Creating...",
+    "fromTemplateError": "The template was not created. Try again."
   },
   "AdminNewQuiz": {
     "title": "New quiz",
@@ -407,7 +418,9 @@
       "audio": "Audio",
       "image_reveal": "Image Reveal",
       "lyric_blank": "Lyric Fill-in",
-      "decade": "Decade/Year"
+      "decade": "Decade/Year",
+      "emoji": "Emoji",
+      "block": "Block"
     },
     "questionMeta": "{seconds}s · {points} pt",
     "moveQuestionUp": "Move question up",
@@ -440,7 +453,11 @@
       "guestVideoWrongType": "Only MP4 files are supported.",
       "uploadFailed": "Upload to R2 failed. Please try again.",
       "generic": "Something went wrong. Please try again."
-    }
+    },
+    "addSubQuestion": "+ Sub-question",
+    "subQuestionsEmpty": "No sub-questions yet.",
+    "wagerBadge": "stake up to {max}",
+    "mediaBadge": "{kind}"
   },
   "AdminNewRound": {
     "title": "New round",
@@ -502,6 +519,14 @@
       "decade": {
         "name": "Decade / Year",
         "description": "Player guesses a decade and/or specific year."
+      },
+      "emoji": {
+        "name": "Emoji",
+        "description": "The question is only emoji, shown large. The answer is free text."
+      },
+      "block": {
+        "name": "Block of sub-questions",
+        "description": "A group of multiple-choice sub-questions (e.g. 4 × 10 s) played one after another."
       }
     },
     "questionTextLabel": "Question text",
@@ -545,8 +570,8 @@
     "blurHint": "Lower values → more recognizable image. Recommended: 16-30px for easy questions, 30-50px for hard ones.",
     "blurPreviewOriginal": "Original",
     "blurPreviewBlurred": "With {blur}px blur",
-    "audioFileLabel": "MP3 clip",
-    "audioFileHint": "Recommended 5–30 sec. .mp3 files only, up to 6 MB. Audio is stored on Cloudflare R2 and played through a signed URL.",
+    "audioFileLabel": "Audio clip (MP3 or M4A)",
+    "audioFileHint": "Recommended 5–30 sec. .mp3 or .m4a files, up to 15 MB. Uploaded straight to Cloudflare R2 and played through a signed URL.",
     "audioDuration": "Detected duration: {seconds} sec (max {max})",
     "audioOverRecommended": "This file exceeds the recommended 30 sec. During the quiz the clip will be capped to the answer time limit.",
     "audioSilenceWarning": "Clip is {fileDuration} sec but the answer time is {timeLimit} sec — the last {silenceSeconds} sec will be silence.",
@@ -566,16 +591,33 @@
       "forbidden": "You do not have permission to add questions.",
       "invalidData": "Invalid data. Please check the fields.",
       "roundNotFound": "This round does not exist.",
-      "audioMissing": "Attach an MP3 file.",
-      "audioTooLarge": "File too large. Limit: 6 MB.",
-      "audioWrongType": "Only .mp3 files are allowed.",
+      "audioMissing": "Attach an audio file (MP3 or M4A).",
+      "audioTooLarge": "The file is too large. Limit: 15 MB.",
+      "audioWrongType": "Only MP3 or M4A files are allowed.",
       "imageMissing": "Attach an image.",
       "imageTooLarge": "Image too large. Limit: 6 MB.",
       "imageWrongType": "Only JPG, PNG or WebP are allowed.",
       "wikipediaImageFailed": "Could not download image from Wikipedia. Try a different result or upload manually.",
       "uploadFailed": "Upload to R2 failed. Please try again.",
-      "generic": "Something went wrong. Please try again."
-    }
+      "generic": "Something went wrong. Please try again.",
+      "invalidMedia": "The file was not uploaded. Upload it again.",
+      "blockNotFound": "Block not found."
+    },
+    "titleEmoji": "New emoji question",
+    "titleBlock": "New block of sub-questions",
+    "titleSubQuestion": "New sub-question",
+    "questionMediaLabel": "Question media (optional)",
+    "questionMediaHint": "An image, audio or video shown or played with the question.",
+    "optionImageLabel": "Image for answer {letter} (optional)",
+    "emojiLabel": "Emoji",
+    "emojiPlaceholder": "🎅🏠😱",
+    "emojiHint": "Emoji only, no letters. Shown large on the TV and on phones.",
+    "wagerLabel": "Betting question",
+    "wagerHint": "The captain stakes 0 up to the maximum together with the answer. Correct = +stake, wrong = −stake (the total never drops below 0). No stake = 0.",
+    "maxWagerLabel": "Maximum stake (points)",
+    "blockTextLabel": "Shared block text",
+    "blockHint": "A block groups sub-questions, e.g. \"Question 6: guess the film from the picture\". It is not played itself: its sub-questions play one after another, each with its own time and points.",
+    "subQuestionFor": "Sub-question {index} of: {block}"
   },
   "SpotifySearch": {
     "label": "Search Spotify",
@@ -708,8 +750,19 @@
       "questionClosed": "Time is up for this question.",
       "alreadySubmitted": "Your team already submitted an answer.",
       "unsupportedQuestionType": "This answer cannot be processed for the current question. Refresh and ask the host if it continues.",
-      "generic": "Something went wrong. Please try again."
-    }
+      "generic": "Something went wrong. Please try again.",
+      "invalidWager": "The stake must be a whole number from 0 to the maximum."
+    },
+    "wagerLabel": "Stake (0–{max} pts)",
+    "wagerHint": "A correct answer wins the stake, a wrong one loses it. Empty = 0.",
+    "resultPointsLost": "−{points} {points, plural, =1 {point} other {points}}",
+    "resultWager": "Stake: {wager} pts",
+    "subQuestion": "Sub-question {index}/{total}",
+    "yearOptionalLabel": "Exact year (optional)",
+    "yearAutoDecadeHint": "Type the year and the decade is picked for you.",
+    "centuryLabel": "{century}..",
+    "pickDecadeFirst": "Pick a decade.",
+    "wagerBadge": "Stake up to {max} pts"
   },
   "HostPresent": {
     "eyebrow": "Live presentation",
@@ -743,7 +796,9 @@
       "audio": "Audio",
       "image_reveal": "Image reveal",
       "lyric_blank": "Lyric blank",
-      "decade": "Decade / year"
+      "decade": "Decade / year",
+      "emoji": "Emoji",
+      "block": "Block"
     },
     "questionMeta": "{points, plural, =1 {1 point} other {# points}} - {seconds}s",
     "answersValue": "{answers}/{teams} answered",
@@ -788,7 +843,13 @@
       "answerNotFound": "That answer no longer exists.",
       "wrongQuestionType": "This question type cannot be manually reviewed.",
       "generic": "Something went wrong. Please try again."
-    }
+    },
+    "subQuestion": "Sub-question {index}/{total}",
+    "unlockSound": "🔊 Turn sound on",
+    "unlockSoundHint": "The browser keeps sound off until you click once on this screen.",
+    "wagerBadge": "Stake up to {max} pts",
+    "playMedia": "▶ Play",
+    "wagerStake": "Stake {wager}"
   },
   "HostLobby": {
     "eyebrow": "Live session",
@@ -846,7 +907,9 @@
       "audio": "Audio",
       "image_reveal": "Image reveal",
       "lyric_blank": "Lyric blank",
-      "decade": "Decade / year"
+      "decade": "Decade / year",
+      "emoji": "Emoji",
+      "block": "Block"
     },
     "errors": {
       "unauthorized": "You are not signed in.",
@@ -1045,5 +1108,27 @@
     "previous": "Previous",
     "next": "Next",
     "pageOf": "Page {page} of {total}"
+  },
+  "AdminUpload": {
+    "progress": "Uploading file: {percent}%"
+  },
+  "AdminMedia": {
+    "label": "Media (optional)",
+    "limit": "{kind} up to {mb} MB",
+    "attached": "Uploaded: {kind}",
+    "remove": "Remove",
+    "kinds": {
+      "image": "image",
+      "audio": "audio",
+      "video": "video"
+    },
+    "errors": {
+      "mediaMissing": "Choose a file.",
+      "mediaTooLarge": "The file is too large.",
+      "mediaWrongType": "This file type is not accepted here.",
+      "uploadFailed": "Upload failed. Try again.",
+      "unauthorized": "You are not signed in.",
+      "forbidden": "You are not allowed to upload files."
+    }
   }
 }

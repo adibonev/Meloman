@@ -184,5 +184,10 @@ export async function submitAnswerAction(
     return { errorKey: "invalidData" as const };
   }
 
-  return submitTeamAnswer(userSession.user.id, code, parsed.data);
+  return submitTeamAnswer(
+    userSession.user.id,
+    code,
+    parsed.data,
+    formData.get("wager")
+  );
 }

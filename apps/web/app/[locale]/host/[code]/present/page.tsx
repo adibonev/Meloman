@@ -17,10 +17,16 @@ import {
 import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import { TimerCountdown } from "@/components/live/timer-countdown";
-import { AudioClipPlayer } from "@/components/live/audio-clip-player";
 import { BetweenRoundsLeaderboard } from "@/components/live/between-rounds-leaderboard";
 import { BlurredImage } from "@/components/live/blurred-image";
 import { DecadeYearDisplay } from "@/components/live/decade-year-display";
+import { EmojiDisplay } from "@/components/live/emoji-display";
+import { MediaPreloader } from "@/components/live/media-preloader";
+import {
+  PreloadedImage,
+  QuestionMedia,
+} from "@/components/live/question-media";
+import { SoundUnlock } from "@/components/live/sound-unlock";
 import { JoinQr } from "@/components/live/join-qr";
 import type { LeaderboardTeam } from "@/components/live/leaderboard-overlay";
 import { LyricBlankDisplay } from "@/components/live/lyric-blank-display";
@@ -29,6 +35,7 @@ import { RevealBanner } from "@/components/live/reveal-banner";
 import { getDownloadUrl } from "@/lib/r2";
 import { getRequestOrigin } from "@/lib/origin";
 import { resolveQuestionContent } from "@/lib/question-content";
+import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { AutoRevealOnTimeout } from "../auto-reveal-on-timeout";
 import { LiveHost } from "../live-host";
 import { PresentationShell } from "./presentation-shell";
@@ -199,6 +206,8 @@ export default async function HostPresentPage({
           mediaAttribution: questions.mediaAttribution,
           mediaBlurPx: questions.mediaBlurPx,
           translations: questions.translations,
+          isWager: questions.isWager,
+          maxWager: questions.maxWager,
           roundType: rounds.roundType,
           guestVideoUrl: rounds.guestVideoUrl,
         })
@@ -253,6 +262,29 @@ export default async function HostPresentPage({
       : null;
   const questionEndsAtMs = row.questionEndsAt?.valueOf() ?? null;
 
+  // Betting question at reveal: every team's stake and what it won or lost.
+  const wagerResults =
+    currentQuestion?.isWager && row.status === "reveal"
+      ? await db
+          .select({
+            teamId: teams.id,
+            name: teams.name,
+            color: teams.color,
+            avatarEmoji: teams.avatarEmoji,
+            wager: answers.wager,
+            pointsAwarded: answers.pointsAwarded,
+          })
+          .from(answers)
+          .innerJoin(teams, eq(teams.id, answers.teamId))
+          .where(
+            and(
+              eq(answers.questionId, currentQuestion.id),
+              eq(teams.sessionId, row.sessionId)
+            )
+          )
+          .orderBy(asc(teams.joinedAt))
+      : [];
+
   const assignedSponsorRows = await db
     .select({
       id: sponsors.id,
@@ -299,20 +331,13 @@ export default async function HostPresentPage({
     })
   );
 
-  // Generate signed URLs for media-bearing questions. 5-min default expiry
-  // is plenty for a 30-sec clip plus reveal time; refresh happens on
-  // every status change because the Pusher subscription triggers
-  // router.refresh() and the page re-renders.
-  let signedAudioUrl: string | null = null;
+  // Media, option images, block context and the next question's media.
+  // Signed URLs are made fresh on every render (5-min expiry); the players
+  // pick their source once per question, so a re-render doesn't restart them.
+  const extras = await loadQuestionExtras(row.quizId, row.currentQuestionId);
+
   let signedImageUrl: string | null = null;
   if (currentQuestion?.mediaUrl) {
-    if (currentQuestion.questionType === "audio") {
-      try {
-        signedAudioUrl = await getDownloadUrl(currentQuestion.mediaUrl);
-      } catch (err) {
-        console.error("R2 audio signed URL failed:", err);
-      }
-    }
     if (currentQuestion.questionType === "image_reveal") {
       try {
         signedImageUrl = await getDownloadUrl(currentQuestion.mediaUrl);
@@ -505,7 +530,13 @@ export default async function HostPresentPage({
           (row.status === "active" || row.status === "reveal") && (
             <div className="flex w-full max-w-5xl flex-col items-center gap-8">
               <div className="flex w-full items-center justify-between text-xs uppercase tracking-widest text-muted-foreground">
-                <span>{t(`questionTypes.${currentQuestion.questionType}`)}</span>
+                <span>
+                  {t(`questionTypes.${currentQuestion.questionType}`)}
+                  {extras.progress &&
+                    ` · ${t("subQuestion", extras.progress)}`}
+                  {currentQuestion.isWager &&
+                    ` · ${t("wagerBadge", { max: currentQuestion.maxWager ?? 0 })}`}
+                </span>
                 <span>
                   {t("answersValue", {
                     answers: answerCountRow?.value ?? 0,
@@ -514,7 +545,18 @@ export default async function HostPresentPage({
                 </span>
               </div>
 
-              {currentQuestion.questionType === "lyric_blank" ? (
+              {extras.blockText && (
+                <p className="font-heading text-2xl uppercase tracking-wider text-muted-foreground">
+                  {extras.blockText}
+                </p>
+              )}
+
+              {currentQuestion.questionType === "emoji" ? (
+                <EmojiDisplay
+                  emoji={questionText}
+                  className="text-8xl md:text-9xl"
+                />
+              ) : currentQuestion.questionType === "lyric_blank" ? (
                 <LyricBlankDisplay
                   answerOrderLabel={t("lyricBlankAnswerOrder")}
                   blankCountLabel={t("lyricBlankCount", {
@@ -568,20 +610,20 @@ export default async function HostPresentPage({
                 serverNowMs={row.serverNowMs}
               />
 
-              {currentQuestion.questionType === "audio" && signedAudioUrl && (
-                <div className="flex flex-col items-center gap-4">
-                  <div className="font-heading text-2xl uppercase tracking-wider text-muted-foreground">
-                    {t("audioListening")}
-                  </div>
-                  <AudioClipPlayer
-                    key={currentQuestion.id}
-                    active={row.status === "active"}
-                    endsAtMs={questionEndsAtMs}
-                    questionId={currentQuestion.id}
-                    serverNowMs={row.serverNowMs}
-                    signedUrl={signedAudioUrl}
-                  />
-                </div>
+              {extras.media && (
+                <QuestionMedia
+                  key={currentQuestion.id}
+                  kind={extras.media.kind}
+                  mediaKey={extras.media.key}
+                  signedUrl={extras.media.signedUrl}
+                  questionId={currentQuestion.id}
+                  active={row.status === "active"}
+                  endsAtMs={questionEndsAtMs}
+                  serverNowMs={row.serverNowMs}
+                  alt={questionText}
+                  listeningLabel={t("audioListening")}
+                  unmuteLabel={t("unlockSound")}
+                />
               )}
 
               {currentQuestion.questionType === "image_reveal" &&
@@ -597,8 +639,13 @@ export default async function HostPresentPage({
 
               {currentOptions.length > 0 &&
                 currentQuestion.questionType === "multiple_choice" && (
-                  <ol className="grid w-full max-w-3xl gap-3 md:grid-cols-2">
+                  <ol
+                    className={`grid w-full gap-3 md:grid-cols-2 ${
+                      extras.optionImages.length > 0 ? "max-w-5xl" : "max-w-3xl"
+                    }`}
+                  >
                     {currentOptions.map((option, index) => {
+                      const image = extras.optionImages[index] ?? null;
                       const isCorrect =
                         row.status === "reveal" && correctIndex === index;
                       const isWrong =
@@ -606,18 +653,33 @@ export default async function HostPresentPage({
                       return (
                         <li
                           key={`${currentQuestion.id}-${option}`}
-                          className="flex items-center gap-3 rounded-md border border-border bg-card px-5 py-4 text-left transition-opacity"
+                          className="flex flex-col gap-3 overflow-hidden rounded-md border border-border bg-card text-left transition-opacity"
                           style={{
                             opacity: isWrong ? 0.3 : 1,
                             borderColor: isCorrect ? "#fff" : undefined,
                           }}
                         >
-                          <span className="font-heading text-2xl font-black tabular-nums">
-                            {MULTIPLE_CHOICE_BADGES[index] ?? index + 1}
-                          </span>
-                          <span className="font-heading text-xl uppercase tracking-wider">
-                            {option}
-                          </span>
+                          {image && (
+                            <PreloadedImage
+                              key={`${currentQuestion.id}-${index}`}
+                              mediaKey={image.key}
+                              signedUrl={image.signedUrl}
+                              alt={option}
+                              className="aspect-video w-full object-cover"
+                            />
+                          )}
+                          <div
+                            className={`flex items-center gap-3 px-5 ${
+                              image ? "pb-4" : "py-4"
+                            }`}
+                          >
+                            <span className="font-heading text-2xl font-black tabular-nums">
+                              {MULTIPLE_CHOICE_BADGES[index] ?? index + 1}
+                            </span>
+                            <span className="font-heading text-xl uppercase tracking-wider">
+                              {option}
+                            </span>
+                          </div>
                         </li>
                       );
                     })}
@@ -633,6 +695,43 @@ export default async function HostPresentPage({
                   />
                 )}
 
+              {wagerResults.length > 0 && (
+                <ul className="grid w-full max-w-3xl gap-2 md:grid-cols-2">
+                  {wagerResults.map((result) => (
+                    <li
+                      key={result.teamId}
+                      className="flex items-center gap-3 rounded-md border border-border bg-card px-4 py-3 text-left"
+                      style={{ borderLeftColor: result.color, borderLeftWidth: 6 }}
+                    >
+                      <span aria-hidden className="text-2xl">
+                        {result.avatarEmoji}
+                      </span>
+                      <span className="min-w-0 flex-1 truncate font-heading text-lg uppercase tracking-wider">
+                        {result.name}
+                      </span>
+                      <span className="text-sm text-muted-foreground">
+                        {t("wagerStake", { wager: result.wager ?? 0 })}
+                      </span>
+                      <span
+                        className={`font-heading text-2xl font-black tabular-nums ${
+                          result.pointsAwarded > 0
+                            ? "text-emerald-300"
+                            : result.pointsAwarded < 0
+                              ? "text-destructive"
+                              : "text-muted-foreground"
+                        }`}
+                      >
+                        {result.pointsAwarded > 0
+                          ? `+${result.pointsAwarded}`
+                          : result.pointsAwarded < 0
+                            ? `−${-result.pointsAwarded}`
+                            : "0"}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+
               {isHost && row.status === "active" && (
                 <AutoRevealOnTimeout
                   key={`${currentQuestion.id}-${questionEndsAtMs ?? "no-timer"}`}
@@ -646,6 +745,11 @@ export default async function HostPresentPage({
           )}
       </main>
 
+      <MediaPreloader items={extras.preload} />
+      <SoundUnlock
+        label={t("unlockSound")}
+        hint={t("unlockSoundHint")}
+      />
       <LiveHost code={upper} />
     </PresentationShell>
   );

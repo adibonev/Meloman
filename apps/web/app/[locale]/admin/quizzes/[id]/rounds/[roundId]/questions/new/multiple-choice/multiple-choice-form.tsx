@@ -15,6 +15,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SpotifySearch } from "@/components/admin/spotify-search";
 import type { SpotifyTrack } from "@/lib/spotify";
+import {
+  appendMediaField,
+  MediaField,
+  type QuestionMediaValue,
+} from "@/components/admin/media-field";
 
 type ValidationKey =
   | "questionTextMin"
@@ -33,9 +38,16 @@ const fieldClass =
 export function MultipleChoiceForm({
   quizId,
   roundId,
+  parentQuestionId = null,
+  defaultTimeLimitSeconds = 20,
+  defaultPointsBase = 1,
 }: {
   quizId: string;
   roundId: string;
+  /** Set when this is a sub-question of a block. */
+  parentQuestionId?: string | null;
+  defaultTimeLimitSeconds?: number;
+  defaultPointsBase?: number;
 }) {
   const t = useTranslations("AdminNewQuestion");
   const tValidation = useTranslations("Validation");
@@ -44,10 +56,20 @@ export function MultipleChoiceForm({
     | "forbidden"
     | "invalidData"
     | "roundNotFound"
+    | "invalidMedia"
+    | "blockNotFound"
     | "generic"
     | null
   >(null);
   const [isPending, startTransition] = useTransition();
+  const [media, setMedia] = useState<QuestionMediaValue | null>(null);
+  const [optionImages, setOptionImages] = useState<
+    (QuestionMediaValue | null)[]
+  >([null, null, null, null]);
+  // Count of uploads in flight; several fields can upload at once.
+  const [uploads, setUploads] = useState(0);
+  const onBusyChange = (busy: boolean) =>
+    setUploads((count) => count + (busy ? 1 : -1));
 
   const {
     register,
@@ -59,8 +81,8 @@ export function MultipleChoiceForm({
     defaultValues: {
       options: ["", "", "", ""],
       correctIndex: 0,
-      timeLimitSeconds: 20,
-      pointsBase: 1,
+      timeLimitSeconds: defaultTimeLimitSeconds,
+      pointsBase: defaultPointsBase,
     },
   });
 
@@ -81,6 +103,13 @@ export function MultipleChoiceForm({
       formData.set("correctIndex", String(data.correctIndex));
       formData.set("timeLimitSeconds", String(data.timeLimitSeconds));
       formData.set("pointsBase", String(data.pointsBase));
+      appendMediaField(formData, media);
+      optionImages.forEach((image, i) =>
+        appendMediaField(formData, image, `optionImage${i}`)
+      );
+      if (parentQuestionId) {
+        formData.set("parentQuestionId", parentQuestionId);
+      }
       const result = await createMultipleChoiceQuestionAction(
         quizId,
         roundId,
@@ -141,6 +170,19 @@ export function MultipleChoiceForm({
                 {t("optionLabel", { letter: String.fromCharCode(65 + i) })}
               </Label>
               <Input id={`option-${i}`} {...register(`options.${i}` as const)} />
+              <MediaField
+                kinds={["image"]}
+                value={optionImages[i]}
+                onChange={(image) =>
+                  setOptionImages((current) =>
+                    current.map((old, j) => (j === i ? image : old))
+                  )
+                }
+                onBusyChange={onBusyChange}
+                label={t("optionImageLabel", {
+                  letter: String.fromCharCode(65 + i),
+                })}
+              />
               {errors.options?.[i]?.message && (
                 <p className="text-xs text-destructive">
                   {tValidation(errors.options[i]!.message as ValidationKey)}
@@ -185,13 +227,22 @@ export function MultipleChoiceForm({
         </div>
       </div>
 
+      <MediaField
+        kinds={["image", "audio", "video"]}
+        value={media}
+        onChange={setMedia}
+        onBusyChange={onBusyChange}
+        label={t("questionMediaLabel")}
+        hint={t("questionMediaHint")}
+      />
+
       {serverErrorKey && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
           {t(`errors.${serverErrorKey}`)}
         </p>
       )}
 
-      <Button type="submit" size="lg" disabled={isPending}>
+      <Button type="submit" size="lg" disabled={isPending || uploads > 0}>
         {isPending ? t("submitting") : t("submit")}
       </Button>
     </form>

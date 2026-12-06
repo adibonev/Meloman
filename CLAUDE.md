@@ -201,8 +201,8 @@ docs and deprecation notices before changing framework-specific code.
 - Host: large question + contextual visual (album cover, photo)
 - Player: text input + Submit button
 - Auto-grading:
-  1. Normalize input (lowercase, trim, strip diacritics, strip punctuation)
-  2. Levenshtein distance ≤ 2 against `acceptable_answers` array
+  1. Normalize input (see §4.5)
+  2. Match against `acceptable_answers` (exact; 1 typo allowed on answers of 9+ letters)
   3. If match → correct
 - **Host override:** host sees all submitted answers in real-time, can manually accept rejected answers via override panel
 - Multi-part variant: 2 input fields (e.g., "Song name" + "Artist"), each scored separately
@@ -443,10 +443,22 @@ Why: each phone has different local clock. 200ms drift × 50 phones = unfair sco
 ### 4.5 Fuzzy matching for open answers
 
 Open text answers matched against `acceptable_answers: string[]`:
-1. Normalize: lowercase, trim, strip diacritics, strip punctuation
-2. Levenshtein distance ≤ 2 against any acceptable answer = correct
+1. Normalize: lowercase, trim, strip diacritics, `&` → `and`, strip
+   punctuation, drop a leading English article (the/a/an), ignore spaces
+   (`textAnswerKey` in `apps/web/lib/live-quiz/grading.ts`)
+2. Exact match against any acceptable answer = correct. Answers of 9+
+   letters (spaces excluded) also accept one typo: a wrong, missing or
+   extra letter, or two adjacent letters swapped ("garfunkle"), i.e.
+   optimal string alignment distance ≤ 1 (`typoDistance`).
+   Short answers get no typo budget: "Abba"/"Aqua" or "Cher"/"Char" are
+   different answers. (Was ≤ 2 for every length until 2026-12, changed
+   for the "Кино и музика" quiz.)
+3. Acceptable answers = base `acceptable_answers` ∪ the EN overlay
+   `translations.en.acceptableAnswers`, so BG and EN variants both count.
 
 Example acceptable answers for "Queen": `["Queen", "Queens", "Куин", "Queen band"]`
+
+Lyric blanks stay strict per word (no typo budget, no article drop).
 
 Host override is implemented: the host reveal screen shows a Manual
 Review panel (`AnswerOverridePanel` + `overrideAnswerAction`) to

@@ -3,6 +3,8 @@
 import { useRef, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
 import { GUEST_VIDEO_MAX_SIZE_BYTES } from "@/lib/schemas/round";
+import { namedUploadError, uploadMediaFile } from "@/lib/upload-client";
+import { UploadProgress } from "@/components/admin/upload-progress";
 import {
   removeRoundGuestVideoAction,
   uploadRoundGuestVideoAction,
@@ -42,6 +44,7 @@ export function GuestVideoForm({
   const [serverErrorKey, setServerErrorKey] = useState<ServerErrorKey | null>(
     null
   );
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
   const [isUploading, startUpload] = useTransition();
   const [isRemoving, startRemove] = useTransition();
 
@@ -56,9 +59,22 @@ export function GuestVideoForm({
       return;
     }
     setServerErrorKey(null);
-    const formData = new FormData();
-    formData.set("guestVideoFile", file);
     startUpload(async () => {
+      setUploadProgress(0);
+      const upload = await uploadMediaFile("guestVideo", file, setUploadProgress);
+      setUploadProgress(null);
+      if (!upload.ok) {
+        setServerErrorKey(
+          namedUploadError(upload.errorKey, {
+            missing: "guestVideoMissing",
+            tooLarge: "guestVideoTooLarge",
+            wrongType: "guestVideoWrongType",
+          })
+        );
+        return;
+      }
+      const formData = new FormData();
+      formData.set("guestVideoKey", upload.key);
       const result = await uploadRoundGuestVideoAction(
         quizId,
         roundId,
@@ -107,6 +123,9 @@ export function GuestVideoForm({
               disabled={isUploading || isRemoving}
               className="block w-full text-sm file:mr-3 file:rounded-md file:border file:border-border file:bg-background file:px-3 file:py-1.5 file:text-sm hover:file:bg-muted/30"
             />
+            {uploadProgress !== null && (
+              <UploadProgress fraction={uploadProgress} />
+            )}
             <div className="flex flex-wrap gap-2">
               <Button type="submit" disabled={isUploading || isRemoving}>
                 {isUploading

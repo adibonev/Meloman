@@ -1,11 +1,14 @@
 "use server";
 
-import { and, eq, isNull, sql } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { db } from "@meloman/db";
-import { questions, quizzes, rounds } from "@meloman/db/schema";
-import { auth } from "@/auth";
+import { questions } from "@meloman/db/schema";
 import { redirect } from "@/i18n/navigation";
+import {
+  placeNewQuestion,
+  questionAdminError,
+} from "@/lib/question-placement";
+import { readQuestionMedia } from "@/lib/uploaded-media";
 import { createDecadeQuestionSchema } from "@/lib/schemas/question";
 
 export async function createDecadeQuestionAction(
@@ -13,13 +16,8 @@ export async function createDecadeQuestionAction(
   roundId: string,
   formData: FormData
 ) {
-  const session = await auth();
-  if (!session?.user?.id) {
-    return { errorKey: "unauthorized" as const };
-  }
-  if (session.user.role !== "admin" && session.user.role !== "super_admin") {
-    return { errorKey: "forbidden" as const };
-  }
+  const adminError = await questionAdminError();
+  if (adminError) return { errorKey: adminError };
 
   const parsed = createDecadeQuestionSchema.safeParse({
     questionText: formData.get("questionText"),
@@ -31,29 +29,11 @@ export async function createDecadeQuestionAction(
     return { errorKey: "invalidData" as const };
   }
 
-  const [parent] = await db
-    .select({ roundId: rounds.id })
-    .from(rounds)
-    .innerJoin(quizzes, eq(quizzes.id, rounds.quizId))
-    .where(
-      and(
-        eq(rounds.id, roundId),
-        eq(rounds.quizId, quizId),
-        isNull(quizzes.deletedAt)
-      )
-    )
-    .limit(1);
+  const media = await readQuestionMedia(formData);
+  if (media === "invalidMedia") return { errorKey: media };
 
-  if (!parent) {
-    return { errorKey: "roundNotFound" as const };
-  }
-
-  const [{ maxOrder }] = await db
-    .select({ maxOrder: sql<number | null>`max(${questions.orderIndex})` })
-    .from(questions)
-    .where(eq(questions.roundId, roundId));
-
-  const nextOrder = maxOrder === null ? 0 : maxOrder + 1;
+  const placement = await placeNewQuestion(quizId, roundId, null);
+  if (typeof placement === "string") return { errorKey: placement };
 
   // Store the year as a plain integer in correctAnswer. The decade is derived
   // at scoring time so we don't carry redundant data.
@@ -63,7 +43,8 @@ export async function createDecadeQuestionAction(
     questionText: parsed.data.questionText,
     correctAnswer: parsed.data.correctYear,
     acceptableAnswers: null,
-    orderIndex: nextOrder,
+    ...placement,
+    ...media,
     timeLimitSeconds: parsed.data.timeLimitSeconds,
     pointsBase: parsed.data.pointsBase,
   });

@@ -11,6 +11,8 @@ import {
 } from "@meloman/db/schema";
 import { auth } from "@/auth";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
+import { wagerPoints } from "@/lib/live-quiz/wager";
+import { playableQuestionOrder } from "@/lib/live-quiz/question-order";
 
 type HostActionErrorKey =
   | "unauthorized"
@@ -126,11 +128,16 @@ async function applyRoundCutoff(
 }
 
 async function loadOrderedQuestions(quizId: string) {
-  return db
+  const rows = await db
     .select({
       id: questions.id,
+      questionType: questions.questionType,
+      orderIndex: questions.orderIndex,
+      parentQuestionId: questions.parentQuestionId,
+      subIndex: questions.subIndex,
       timeLimitSeconds: questions.timeLimitSeconds,
       roundId: questions.roundId,
+      roundOrderIndex: rounds.orderIndex,
       roundType: rounds.roundType,
       advancementTopN: rounds.advancementTopN,
     })
@@ -138,6 +145,8 @@ async function loadOrderedQuestions(quizId: string) {
     .innerJoin(rounds, eq(rounds.id, questions.roundId))
     .where(eq(rounds.quizId, quizId))
     .orderBy(asc(rounds.orderIndex), asc(questions.orderIndex));
+  // Block questions are skipped; their sub-questions play in their place.
+  return playableQuestionOrder(rows);
 }
 
 export async function startQuizAction(code: string): Promise<HostActionResult> {
@@ -468,7 +477,12 @@ export async function resumeSessionAction(
 // Question types where override makes sense. Multiple choice / decade are
 // auto-graded against unambiguous values; lyric_blank scoring is per-blank
 // and we don't yet expose per-blank override in the UI.
-const OVERRIDABLE_QUESTION_TYPES = ["open_text", "audio", "image_reveal"] as const;
+const OVERRIDABLE_QUESTION_TYPES = [
+  "open_text",
+  "audio",
+  "image_reveal",
+  "emoji",
+] as const;
 type OverridableType = (typeof OVERRIDABLE_QUESTION_TYPES)[number];
 
 function isOverridable(value: string): value is OverridableType {
@@ -508,6 +522,8 @@ export async function overrideAnswerAction(
       isCorrect: answers.isCorrect,
       questionType: questions.questionType,
       pointsBase: questions.pointsBase,
+      wager: answers.wager,
+      teamTotal: teams.totalScore,
     })
     .from(answers)
     .innerJoin(teams, eq(teams.id, answers.teamId))
@@ -522,7 +538,18 @@ export async function overrideAnswerAction(
     return { errorKey: "wrongQuestionType" };
   }
 
-  const newPoints = markCorrect ? row.pointsBase : 0;
+  // A betting answer is re-scored from its stake; the team's score before
+  // this answer is its total minus what the answer gave.
+  const newPoints =
+    row.wager !== null
+      ? wagerPoints({
+          wager: row.wager,
+          isCorrect: markCorrect,
+          scoreBefore: row.teamTotal - row.pointsAwarded,
+        })
+      : markCorrect
+        ? row.pointsBase
+        : 0;
   const delta = newPoints - row.pointsAwarded;
 
   // No-op short-circuit: nothing to update if the requested state matches
@@ -540,7 +567,7 @@ export async function overrideAnswerAction(
   if (delta !== 0) {
     await db
       .update(teams)
-      .set({ totalScore: sql`${teams.totalScore} + ${delta}` })
+      .set({ totalScore: sql`GREATEST(0, ${teams.totalScore} + ${delta})` })
       .where(eq(teams.id, row.teamId));
   }
 

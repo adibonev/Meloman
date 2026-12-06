@@ -35,6 +35,8 @@ export const answers = pgTable(
     hostOverride: boolean("host_override").notNull().default(false),
     timeToAnswerMs: integer("time_to_answer_ms").notNull(),
     pointsAwarded: integer("points_awarded").notNull(),
+    // Points staked on a betting question; null for normal questions.
+    wager: integer("wager"),
     submittedAt: timestamp("submitted_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

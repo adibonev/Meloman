@@ -785,7 +785,9 @@
       "audio": "Audio",
       "image_reveal": "Image reveal",
       "lyric_blank": "Lyric blank",
-      "decade": "Decade / year"
+      "decade": "Decade / year",
+      "emoji": "Emoji",
+      "block": "Block"
     },
     "questionMeta": "{points, plural, =1 {1 point} other {# points}} - {seconds}s",
     "answersValue": "{answers}/{teams} answered",
@@ -830,7 +832,12 @@
       "answerNotFound": "That answer no longer exists.",
       "wrongQuestionType": "This question type cannot be manually reviewed.",
       "generic": "Something went wrong. Please try again."
-    }
+    },
+    "subQuestion": "Sub-question {index}/{total}",
+    "unlockSound": "🔊 Turn sound on",
+    "unlockSoundHint": "The browser keeps sound off until you click once on this screen.",
+    "wagerBadge": "Stake up to {max} pts",
+    "playMedia": "▶ Play"
   },
   "HostLobby": {
     "eyebrow": "Live session",
@@ -888,7 +895,9 @@
       "audio": "Audio",
       "image_reveal": "Image reveal",
       "lyric_blank": "Lyric blank",
-      "decade": "Decade / year"
+      "decade": "Decade / year",
+      "emoji": "Emoji",
+      "block": "Block"
     },
     "errors": {
       "unauthorized": "You are not signed in.",

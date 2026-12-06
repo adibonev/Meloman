@@ -785,7 +785,9 @@
       "audio": "Аудио",
       "image_reveal": "Разкриване на изображение",
       "lyric_blank": "Липсващ текст",
-      "decade": "Десетилетие / година"
+      "decade": "Десетилетие / година",
+      "emoji": "Емоджи",
+      "block": "Блок"
     },
     "questionMeta": "{points, plural, =1 {1 точка} other {# точки}} - {seconds}s",
     "answersValue": "{answers}/{teams} отговорили",
@@ -830,7 +832,12 @@
       "answerNotFound": "Този отговор вече не съществува.",
       "wrongQuestionType": "Този тип въпрос не подлежи на ръчна оценка.",
       "generic": "Нещо се обърка. Опитай отново."
-    }
+    },
+    "subQuestion": "Подвъпрос {index}/{total}",
+    "unlockSound": "🔊 Включи звука",
+    "unlockSoundHint": "Браузърът спира звука, докато не цъкнеш веднъж на този екран.",
+    "wagerBadge": "Залог до {max} т.",
+    "playMedia": "▶ Пусни"
   },
   "HostLobby": {
     "eyebrow": "Live session",
@@ -888,7 +895,9 @@
       "audio": "Аудио",
       "image_reveal": "Разкриване на изображение",
       "lyric_blank": "Липсващ текст",
-      "decade": "Десетилетие / година"
+      "decade": "Десетилетие / година",
+      "emoji": "Емоджи",
+      "block": "Блок"
     },
     "errors": {
       "unauthorized": "Не си логнат.",

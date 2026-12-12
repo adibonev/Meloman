@@ -19,6 +19,7 @@ import { QuizTheme } from "@/components/quiz-theme";
 import { resolveQuestionContent } from "@/lib/question-content";
 import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
+import { questionResultsVisible } from "@/lib/live-quiz/block-reveal";
 import { CaptainControls } from "./captain-controls";
 import { LiveLobby } from "./live-lobby";
 import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
@@ -271,7 +272,12 @@ export default async function PlayLobbyPage({
     currentQuestionId: sessionRow.currentQuestionId,
     locale,
   });
-  const hideResults = blockReveal.mode === "hidden";
+  // The correct answer and the team's own result reach the phone only at
+  // the reveal: during the question the page data must not give them away.
+  const resultsVisible = questionResultsVisible({
+    status: sessionRow.status,
+    mode: blockReveal.mode,
+  });
 
   // Player is eliminated iff a per-round cutoff has flipped them to
   // is_active=false. They still see the quiz, just can't submit.
@@ -305,13 +311,13 @@ export default async function PlayLobbyPage({
           currentQuestion.correctAnswer
         ),
         timeLimitSeconds: currentQuestion.timeLimitSeconds,
-        correctAnswerLabel: hideResults
-          ? null
-          : getCorrectAnswerLabel(
+        correctAnswerLabel: resultsVisible
+          ? getCorrectAnswerLabel(
               currentQuestion.questionType,
               currentQuestion.correctAnswer,
               options
-            ),
+            )
+          : null,
         blankCount: getBlankCount(
           currentQuestion.questionType,
           currentQuestion.correctAnswer
@@ -376,7 +382,7 @@ export default async function PlayLobbyPage({
         isCaptain={isCaptain}
         hasSubmitted={existingAnswer !== undefined}
         teamResult={
-          existingAnswer && !hideResults
+          existingAnswer && resultsVisible
             ? {
                 isCorrect: existingAnswer.isCorrect,
                 pointsAwarded: existingAnswer.pointsAwarded,

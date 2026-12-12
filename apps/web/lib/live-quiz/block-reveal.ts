@@ -47,8 +47,36 @@ export function blockRevealMode(input: {
 }
 
 /**
- * Team totals as they were before the block, for leaderboards shown
- * mid-block. Points are added when an answer is submitted, so the live
+ * While a question is open its points must not show anywhere players
+ * look: they are added to the total as each team answers, so a moving
+ * total would tell who got it right. True while the question is still
+ * being answered (or paused at that point).
+ */
+export function questionPointsHidden(input: {
+  status: SessionStatus;
+  pausedFromStatus: SessionStatus | null;
+}): boolean {
+  return (
+    input.status === "active" ||
+    (input.status === "paused" && input.pausedFromStatus === "active")
+  );
+}
+
+/**
+ * Whether players may see the current question's correct answer and their
+ * own result: only once it is revealed, and not for a part of a block
+ * still in play.
+ */
+export function questionResultsVisible(input: {
+  status: SessionStatus;
+  mode: BlockRevealMode;
+}): boolean {
+  return input.status === "reveal" && input.mode !== "hidden";
+}
+
+/**
+ * Team totals without the given points, for leaderboards shown mid-block
+ * (or while a question is open). Points are added when an answer is submitted, so the live
  * total would give the block's results away. Never below 0, like the
  * stored total.
  */

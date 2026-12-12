@@ -22,6 +22,7 @@ import {
   type SubmittedAnswerRow,
 } from "./answer-override-panel";
 import { AutoRevealOnTimeout } from "./auto-reveal-on-timeout";
+import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import { LiveHost } from "./live-host";
 import { HostControls } from "./host-controls";
 import { ScoreAdjustPanel } from "./score-adjust-panel";
@@ -125,7 +126,7 @@ export default async function HostLobbyPage({
 
   // Roster — load teams + members in two queries; group on the server side
   // so the JSX stays simple.
-  const sessionTeams = await db
+  const allTeams = await db
     .select({
       id: teams.id,
       name: teams.name,
@@ -138,6 +139,20 @@ export default async function HostLobbyPage({
     .from(teams)
     .where(eq(teams.sessionId, row.sessionId))
     .orderBy(asc(teams.joinedAt));
+  // Anyone signed in may open this page, but only the host sees live
+  // totals: points are added as teams answer, so for everyone else a
+  // moving score would give the open question (or block) away.
+  const sessionTeams = isHost
+    ? allTeams
+    : (
+        await loadBlockReveal({
+          sessionId: row.sessionId,
+          status: row.status,
+          pausedFromStatus: row.pausedFromStatus,
+          currentQuestionId: row.currentQuestionId,
+          locale,
+        })
+      ).maskScores(allTeams);
 
   // Cutoff has run if at least one team has been deactivated. Lets the
   // UI distinguish "no cutoff yet" (all teams equal) from "post-cutoff"

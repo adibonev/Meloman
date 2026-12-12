@@ -19,6 +19,7 @@ import {
   users,
 } from "@meloman/db/schema";
 import { gradeAnswer } from "@/lib/live-quiz/grading";
+import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import {
   DEFAULT_MAX_WAGER,
   wagerPoints,
@@ -559,6 +560,9 @@ export type PlayStateResult =
       } | null;
       isEliminated: boolean;
       cutoffApplied: boolean;
+      // Mid-block: the answer and the team's result are kept back until
+      // the block's last part is revealed (see block-reveal.ts).
+      blockResultsHidden: boolean;
     };
 
 /**
@@ -578,6 +582,7 @@ export async function getPlayState(
     .select({
       id: gameSessions.id,
       status: gameSessions.status,
+      pausedFromStatus: gameSessions.pausedFromStatus,
       currentQuestionId: gameSessions.currentQuestionId,
       questionEndsAt: gameSessions.questionEndsAt,
       quizTheme: quizzes.theme,
@@ -590,10 +595,21 @@ export async function getPlayState(
   if (!sessionRow) return { errorKey: "sessionNotFound" };
 
   const serverNowMs = Date.now();
+  // The API has no locale; the summary isn't sent here, so the base
+  // language is enough.
+  const blockReveal = await loadBlockReveal({
+    sessionId: sessionRow.id,
+    status: sessionRow.status,
+    pausedFromStatus: sessionRow.pausedFromStatus,
+    currentQuestionId: sessionRow.currentQuestionId,
+    locale: "bg",
+  });
+  const blockResultsHidden = blockReveal.mode === "hidden";
   const revealed =
-    sessionRow.status === "reveal" ||
-    sessionRow.status === "between_rounds" ||
-    sessionRow.status === "finished";
+    !blockResultsHidden &&
+    (sessionRow.status === "reveal" ||
+      sessionRow.status === "between_rounds" ||
+      sessionRow.status === "finished");
 
   const sessionTeams = await db
     .select({
@@ -629,7 +645,8 @@ export async function getPlayState(
     ? (sessionTeams.find((t) => t.id === myMembership.teamId) ?? null)
     : null;
 
-  const leaderboard = sessionTeams
+  const leaderboard = blockReveal
+    .maskScores(sessionTeams)
     .map((t) => ({
       id: t.id,
       name: t.name,
@@ -777,5 +794,6 @@ export async function getPlayState(
     teamResult,
     isEliminated: myTeam ? !myTeam.isActive : false,
     cutoffApplied: sessionTeams.some((t) => !t.isActive),
+    blockResultsHidden,
   };
 }

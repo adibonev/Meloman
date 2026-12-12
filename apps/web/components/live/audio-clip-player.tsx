@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  HostMediaControls,
+  useHostMediaControls,
+  type MediaControlLabels,
+} from "@/components/live/host-media-controls";
 
 // Plays a quiz audio clip during the "active" window of a question.
 //
@@ -17,14 +22,20 @@ import { useEffect, useRef, useState } from "react";
 // time. We solve that by setting `src` imperatively, keyed only on the
 // question id. The component is also expected to be mounted with
 // key={questionId} by the parent.
+//
+// With `controls`, the host can replay (button or R) and pause/play the
+// clip any number of times, also after the timer or at reveal. A replay
+// the host starts is not cut by the timer and never touches it.
 export function AudioClipPlayer({
   active,
+  controls,
   endsAtMs,
   questionId,
   serverNowMs,
   signedUrl,
 }: {
   active: boolean;
+  controls?: MediaControlLabels;
   endsAtMs: number | null;
   questionId: string;
   serverNowMs: number;
@@ -34,6 +45,18 @@ export function AudioClipPlayer({
   const signedUrlRef = useRef(signedUrl);
   const [clockOffsetMs] = useState(() => serverNowMs - Date.now());
   const [hasError, setHasError] = useState(false);
+
+  const startPlayback = useCallback((audio: HTMLMediaElement) => {
+    // Autoplay blocked or transient failure: the visible native controls
+    // let the host recover; we don't crash the presentation. Caller is
+    // expected to give us a fresh `key` per question, so this error state
+    // resets cleanly on the next question.
+    audio.play()?.catch(() => setHasError(true));
+  }, []);
+  const { playing, replay, togglePlay, takenOverRef } = useHostMediaControls(
+    audioRef,
+    startPlayback
+  );
 
   // Sync the latest signed URL into the ref without depending on it for
   // rendering. The play effect below reads it only when questionId flips.
@@ -65,27 +88,19 @@ export function AudioClipPlayer({
       return;
     }
 
+    takenOverRef.current = false;
     audio.currentTime = 0;
-    const playPromise = audio.play();
-    if (playPromise) {
-      playPromise.catch(() => {
-        // Autoplay blocked or transient failure. The host can press the
-        // visible play button to recover; we don't crash the presentation.
-        // Caller is expected to give us a fresh `key` per question, so this
-        // error state resets cleanly on the next question.
-        setHasError(true);
-      });
-    }
+    startPlayback(audio);
 
     const cutoffId = window.setTimeout(() => {
-      audio.pause();
+      if (!takenOverRef.current) audio.pause();
     }, remainingMs);
 
     return () => {
       window.clearTimeout(cutoffId);
       audio.pause();
     };
-  }, [active, clockOffsetMs, endsAtMs, questionId]);
+  }, [active, clockOffsetMs, endsAtMs, questionId, startPlayback, takenOverRef]);
 
   return (
     <div className="flex flex-col items-center gap-3">
@@ -98,6 +113,14 @@ export function AudioClipPlayer({
         controls={hasError}
         className={hasError ? "w-full max-w-md" : "sr-only"}
       />
+      {controls && (
+        <HostMediaControls
+          labels={controls}
+          playing={playing}
+          onReplay={replay}
+          onTogglePlay={togglePlay}
+        />
+      )}
     </div>
   );
 }

@@ -1,6 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  HostMediaControls,
+  useHostMediaControls,
+  type MediaControlLabels,
+} from "@/components/live/host-media-controls";
 
 // Plays a question's video during the answer window, like AudioClipPlayer:
 // from the start when the question opens, cut when the timer ends, paused
@@ -9,8 +14,13 @@ import { useEffect, useRef, useState } from "react";
 //
 // If the browser blocks sound, the clip plays muted so the room still sees
 // it, with a button to turn the sound on.
+//
+// With `controls`, the host can replay (button or R) and pause/play the
+// clip any number of times, also after the timer or at reveal. A replay
+// the host starts is not cut by the timer and never touches it.
 export function VideoClipPlayer({
   active,
+  controls,
   endsAtMs,
   questionId,
   serverNowMs,
@@ -18,6 +28,7 @@ export function VideoClipPlayer({
   unmuteLabel,
 }: {
   active: boolean;
+  controls?: MediaControlLabels;
   endsAtMs: number | null;
   questionId: string;
   serverNowMs: number;
@@ -28,6 +39,30 @@ export function VideoClipPlayer({
   const srcRef = useRef(src);
   const [clockOffsetMs] = useState(() => serverNowMs - Date.now());
   const [mutedByBrowser, setMutedByBrowser] = useState(false);
+  const mutedByBrowserRef = useRef(false);
+
+  // A host replay is a click / key press, so the browser now allows sound:
+  // drop the "turn sound on" button once a play with sound succeeds.
+  const startPlayback = useCallback((video: HTMLMediaElement) => {
+    const setMuted = (muted: boolean) => {
+      if (mutedByBrowserRef.current === muted) return;
+      mutedByBrowserRef.current = muted;
+      setMutedByBrowser(muted);
+    };
+    video.muted = false;
+    video
+      .play()
+      .then(() => setMuted(false))
+      .catch(() => {
+        video.muted = true;
+        setMuted(true);
+        video.play().catch(() => {});
+      });
+  }, []);
+  const { playing, replay, togglePlay, takenOverRef } = useHostMediaControls(
+    videoRef,
+    startPlayback
+  );
 
   useEffect(() => {
     const video = videoRef.current;
@@ -50,25 +85,24 @@ export function VideoClipPlayer({
       return;
     }
 
+    takenOverRef.current = false;
     video.currentTime = 0;
-    video.muted = false;
-    video.play().catch(() => {
-      video.muted = true;
-      setMutedByBrowser(true);
-      video.play().catch(() => {});
-    });
+    startPlayback(video);
 
-    const cutoffId = window.setTimeout(() => video.pause(), remainingMs);
+    const cutoffId = window.setTimeout(() => {
+      if (!takenOverRef.current) video.pause();
+    }, remainingMs);
     return () => {
       window.clearTimeout(cutoffId);
       video.pause();
     };
-  }, [active, clockOffsetMs, endsAtMs, questionId]);
+  }, [active, clockOffsetMs, endsAtMs, questionId, startPlayback, takenOverRef]);
 
   function unmute() {
     const video = videoRef.current;
     if (!video) return;
     video.muted = false;
+    mutedByBrowserRef.current = false;
     setMutedByBrowser(false);
   }
 
@@ -88,6 +122,15 @@ export function VideoClipPlayer({
         >
           {unmuteLabel}
         </button>
+      )}
+      {controls && (
+        <HostMediaControls
+          labels={controls}
+          playing={playing}
+          onReplay={replay}
+          onTogglePlay={togglePlay}
+          className="mt-2 justify-end"
+        />
       )}
     </div>
   );

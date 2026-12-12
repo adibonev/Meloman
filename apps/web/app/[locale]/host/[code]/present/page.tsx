@@ -659,6 +659,11 @@ export default async function HostPresentPage({
                   alt={questionText}
                   listeningLabel={t("audioListening")}
                   unmuteLabel={t("unlockSound")}
+                  controls={{
+                    replay: t("mediaReplay"),
+                    play: t("mediaPlay"),
+                    pause: t("mediaPause"),
+                  }}
                 />
               )}
 

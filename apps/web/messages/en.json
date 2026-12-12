@@ -829,6 +829,9 @@
     "leaderboardButton": "Leaderboard",
     "guestVideoButton": "Guest video",
     "guestVideoClose": "Close video",
+    "mediaReplay": "Replay (R)",
+    "mediaPlay": "Play",
+    "mediaPause": "Pause",
     "working": "Working...",
     "hint": {
       "space": "SPACE — start / reveal / next",

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AudioClipPlayer } from "@/components/live/audio-clip-player";
+import type { MediaControlLabels } from "@/components/live/host-media-controls";
 import { VideoClipPlayer } from "@/components/live/video-clip-player";
 import { blurUntilRevealStyle } from "@/lib/live-quiz/question-media";
 import { mediaSrc } from "@/lib/media-preload";
@@ -20,6 +21,8 @@ export type QuestionMediaProps = {
   alt: string;
   listeningLabel: string;
   unmuteLabel: string;
+  // Host replay / pause controls for audio and video; omit to hide them.
+  controls?: MediaControlLabels;
 };
 
 /**
@@ -51,6 +54,7 @@ export function QuestionMedia(props: QuestionMediaProps) {
         </div>
         <AudioClipPlayer
           active={props.active}
+          controls={props.controls}
           endsAtMs={props.endsAtMs}
           questionId={props.questionId}
           serverNowMs={props.serverNowMs}
@@ -63,6 +67,7 @@ export function QuestionMedia(props: QuestionMediaProps) {
   return (
     <VideoClipPlayer
       active={props.active}
+      controls={props.controls}
       endsAtMs={props.endsAtMs}
       questionId={props.questionId}
       serverNowMs={props.serverNowMs}

@@ -1,7 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
+import {
+  HostMediaControls,
+  useHostMediaControls,
+} from "@/components/live/host-media-controls";
 
 /**
  * Guest-host final round video (CLAUDE.md §3.1). One MP4 per final round
@@ -13,6 +17,8 @@ import { useTranslations } from "next-intl";
  *
  * Click-to-close only (backdrop or the ✕). It intentionally does not bind
  * Escape so it can't fight the presentation shell's own ESC handler.
+ * R (or the replay button) restarts it from 0 as often as needed; while
+ * open, R goes to this video, not a question clip behind it.
  */
 export function GuestVideoOverlay({ signedUrl }: { signedUrl: string }) {
   const t = useTranslations("HostPresent");
@@ -41,17 +47,51 @@ export function GuestVideoOverlay({ signedUrl }: { signedUrl: string }) {
           >
             ✕
           </button>
-          {/* Stop the backdrop's close handler when interacting with the
-              video's own controls (play/pause/scrub). */}
-          <video
-            src={signedUrl}
-            controls
-            autoPlay
-            onClick={(event) => event.stopPropagation()}
-            className="max-h-screen max-w-screen-lg"
-          />
+          <GuestVideoPlayer signedUrl={signedUrl} />
         </div>
       )}
+    </>
+  );
+}
+
+// Mounted only while the overlay is open, so the replay hook binds to a
+// video element that exists.
+function GuestVideoPlayer({ signedUrl }: { signedUrl: string }) {
+  const t = useTranslations("HostPresent");
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const startPlayback = useCallback((video: HTMLMediaElement) => {
+    video.play().catch(() => {});
+  }, []);
+  const { playing, replay } = useHostMediaControls(videoRef, startPlayback, {
+    captureShortcut: true,
+  });
+
+  // Stop the backdrop's close handler when interacting with the video's
+  // own controls (play/pause/scrub) or the replay button.
+  return (
+    <>
+      <video
+        ref={videoRef}
+        src={signedUrl}
+        controls
+        autoPlay
+        onClick={(event) => event.stopPropagation()}
+        className="max-h-screen max-w-screen-lg"
+      />
+      <div
+        className="fixed left-4 top-4 z-50"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <HostMediaControls
+          labels={{
+            replay: t("mediaReplay"),
+            play: t("mediaPlay"),
+            pause: t("mediaPause"),
+          }}
+          playing={playing}
+          onReplay={replay}
+        />
+      </div>
     </>
   );
 }

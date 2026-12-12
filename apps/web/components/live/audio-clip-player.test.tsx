@@ -1,5 +1,5 @@
 import { createElement } from "react";
-import { act, cleanup, render } from "@testing-library/react";
+import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { AudioClipPlayer } from "./audio-clip-player";
 
 // Audio playback must be bounded by the answer timer, not the clip length:
@@ -70,6 +70,30 @@ describe("AudioClipPlayer", () => {
     });
 
     expect(pauseSpy).toHaveBeenCalled();
+  });
+
+  it("lets the host replay with R, without the timer cutting it", () => {
+    jest.useFakeTimers();
+    jest.spyOn(Date, "now").mockReturnValue(1_000);
+
+    render(
+      createElement(AudioClipPlayer, {
+        active: true,
+        endsAtMs: 4_000,
+        questionId: "q1",
+        serverNowMs: 1_000,
+        signedUrl: "https://example.com/clip.mp3",
+        controls: { replay: "Replay (R)", play: "Play", pause: "Pause" },
+      })
+    );
+
+    fireEvent.keyDown(window, { key: "r", code: "KeyR" });
+    expect(playSpy).toHaveBeenCalledTimes(2);
+
+    act(() => {
+      jest.advanceTimersByTime(3_000);
+    });
+    expect(pauseSpy).not.toHaveBeenCalled();
   });
 
   it("does not start playback when inactive", () => {

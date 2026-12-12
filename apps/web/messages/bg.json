@@ -826,6 +826,9 @@
     "leaderboardButton": "Класиране",
     "guestVideoButton": "Видео на госта",
     "guestVideoClose": "Затвори видеото",
+    "mediaReplay": "Пусни отново (R)",
+    "mediaPlay": "Пусни",
+    "mediaPause": "Пауза",
     "working": "Изпълнява се...",
     "hint": {
       "space": "SPACE — старт / разкрий / следващ",

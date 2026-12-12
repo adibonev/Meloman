@@ -18,6 +18,7 @@ import { getDownloadUrl } from "@/lib/r2";
 import { QuizTheme } from "@/components/quiz-theme";
 import { resolveQuestionContent } from "@/lib/question-content";
 import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
+import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import { CaptainControls } from "./captain-controls";
 import { LiveLobby } from "./live-lobby";
 import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
@@ -86,6 +87,7 @@ export default async function PlayLobbyPage({
       .select({
         id: gameSessions.id,
         status: gameSessions.status,
+        pausedFromStatus: gameSessions.pausedFromStatus,
         quizTitle: quizzes.title,
         quizTheme: quizzes.theme,
         quizId: gameSessions.quizId,
@@ -259,6 +261,18 @@ export default async function PlayLobbyPage({
         }
       : null;
 
+  // Mid-block nothing about the parts reaches the phone (not even in the
+  // page data): no correct answer, no right/wrong, no block points in the
+  // leaderboard. The last part's reveal brings the block summary instead.
+  const blockReveal = await loadBlockReveal({
+    sessionId: sessionRow.id,
+    status: sessionRow.status,
+    pausedFromStatus: sessionRow.pausedFromStatus,
+    currentQuestionId: sessionRow.currentQuestionId,
+    locale,
+  });
+  const hideResults = blockReveal.mode === "hidden";
+
   // Player is eliminated iff a per-round cutoff has flipped them to
   // is_active=false. They still see the quiz, just can't submit.
   const isEliminated = !myTeam.isActive;
@@ -267,7 +281,7 @@ export default async function PlayLobbyPage({
   // event, not in the default "everyone alive" state.
   const cutoffApplied = sessionTeams.some((tm) => !tm.isActive);
   // Per-round leaderboard for the inter-round slide.
-  const playerLeaderboard = sessionTeams.map((tm) => ({
+  const playerLeaderboard = blockReveal.maskScores(sessionTeams).map((tm) => ({
     id: tm.id,
     name: tm.name,
     color: tm.color,
@@ -291,11 +305,13 @@ export default async function PlayLobbyPage({
           currentQuestion.correctAnswer
         ),
         timeLimitSeconds: currentQuestion.timeLimitSeconds,
-        correctAnswerLabel: getCorrectAnswerLabel(
-          currentQuestion.questionType,
-          currentQuestion.correctAnswer,
-          options
-        ),
+        correctAnswerLabel: hideResults
+          ? null
+          : getCorrectAnswerLabel(
+              currentQuestion.questionType,
+              currentQuestion.correctAnswer,
+              options
+            ),
         blankCount: getBlankCount(
           currentQuestion.questionType,
           currentQuestion.correctAnswer
@@ -360,7 +376,7 @@ export default async function PlayLobbyPage({
         isCaptain={isCaptain}
         hasSubmitted={existingAnswer !== undefined}
         teamResult={
-          existingAnswer
+          existingAnswer && !hideResults
             ? {
                 isCorrect: existingAnswer.isCorrect,
                 pointsAwarded: existingAnswer.pointsAwarded,
@@ -373,6 +389,8 @@ export default async function PlayLobbyPage({
         cutoffApplied={cutoffApplied}
         leaderboard={playerLeaderboard}
         myTeamId={myTeam.id}
+        blockMode={blockReveal.mode}
+        blockSummary={blockReveal.summary}
         timerEndsAtMs={questionEndsAtMs}
         serverNowMs={sessionRow.serverNowMs}
       />

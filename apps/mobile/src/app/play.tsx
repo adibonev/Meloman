@@ -546,7 +546,9 @@ function Lobby({
             <Image
               source={{ uri: q.signedImageUrl }}
               className="aspect-square w-full rounded-[12px]"
-              blurRadius={state.status === "reveal" ? 0 : 28}
+              blurRadius={
+                state.status === "reveal" && !state.blockResultsHidden ? 0 : 28
+              }
               contentFit="cover"
             />
           )}
@@ -587,7 +589,16 @@ function Lobby({
               </Text>
             )}
 
-          {state.status === "reveal" && (
+          {state.status === "reveal" && state.blockResultsHidden && (
+            <Text className="overflow-hidden rounded-[12px] border border-border-strong bg-card p-[16px] text-center font-extrabold text-fg">
+              {state.hasSubmitted
+                ? "Отговорът е записан"
+                : "Без отговор от отбора"}
+              {"\nРезултатът – след последния подвъпрос."}
+            </Text>
+          )}
+
+          {state.status === "reveal" && !state.blockResultsHidden && (
             <View>
               {state.teamResult ? (
                 <Text

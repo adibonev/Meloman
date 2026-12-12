@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { BlurredImage } from "@/components/live/blurred-image";
+import { BlockSummary } from "@/components/live/block-summary";
 import { TimerCountdown } from "@/components/live/timer-countdown";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,6 +18,10 @@ import {
   DECADE_MIN_YEAR,
   decadeFromYear,
 } from "@/lib/schemas/question";
+import type {
+  BlockRevealMode,
+  BlockSummary as BlockSummaryData,
+} from "@/lib/live-quiz/block-reveal";
 import { submitAnswerAction } from "../actions";
 
 type QuestionType =
@@ -204,6 +209,23 @@ function SubmittedStateBanner({ isCaptain }: { isCaptain: boolean }) {
   );
 }
 
+// Reveal of a sub-question that is not the block's last: the result is
+// kept back until the block ends, so say only whether an answer went in.
+function BlockAnswerKeptBanner({ hasSubmitted }: { hasSubmitted: boolean }) {
+  const t = useTranslations("PlayLobby");
+
+  return (
+    <div className="rounded-md border border-border bg-background/60 px-4 py-3 text-center">
+      <p className="font-heading text-lg uppercase tracking-wider">
+        {hasSubmitted ? t("blockAnswerKept") : t("blockNoAnswer")}
+      </p>
+      <p className="mt-1 text-sm text-muted-foreground">
+        {t("blockResultLater")}
+      </p>
+    </div>
+  );
+}
+
 function RevealNextHint() {
   const t = useTranslations("PlayLobby");
 
@@ -312,6 +334,8 @@ export function QuestionPanel({
   cutoffApplied,
   leaderboard,
   myTeamId,
+  blockMode = "normal",
+  blockSummary = null,
   timerEndsAtMs,
   serverNowMs,
 }: {
@@ -331,6 +355,10 @@ export function QuestionPanel({
   cutoffApplied: boolean;
   leaderboard: LeaderboardEntry[];
   myTeamId: string;
+  // Sub-question of a block: "hidden" until the last part's reveal, which
+  // brings `blockSummary`.
+  blockMode?: BlockRevealMode;
+  blockSummary?: BlockSummaryData | null;
   timerEndsAtMs: number | null;
   serverNowMs: number;
 }) {
@@ -495,7 +523,10 @@ export function QuestionPanel({
   // Reveal-time team result banner — shows correct/wrong + points earned
   // + per-type breakdown. Wraps the rest of the question UI so the
   // result is the first thing the captain sees.
-  const showResult = status === "reveal" && teamResult !== null;
+  const hideResults = blockMode === "hidden";
+  const showBlockSummary = status === "reveal" && blockSummary !== null;
+  const showReveal = status === "reveal" && !hideResults;
+  const showResult = showReveal && !showBlockSummary && teamResult !== null;
 
   const canSubmit = status === "active" && isCaptain && !hasSubmitted;
   const showTextInput = TEXT_QUESTION_TYPES.includes(question.questionType);
@@ -550,7 +581,7 @@ export function QuestionPanel({
           alt={question.questionText}
           className="max-h-72 w-full rounded-md object-contain"
           blurPx={question.questionImage.blurPx}
-          reveal={status === "reveal"}
+          reveal={showReveal}
         />
       )}
 
@@ -559,7 +590,7 @@ export function QuestionPanel({
           alt={question.questionText}
           attribution={question.mediaAttribution}
           blurPx={question.mediaBlurPx}
-          reveal={status === "reveal"}
+          reveal={showReveal}
           signedUrl={question.signedImageUrl}
         />
       )}
@@ -755,7 +786,21 @@ export function QuestionPanel({
       {showResult && teamResult && (
         <TeamResultBanner question={question} result={teamResult} />
       )}
-      {status === "reveal" && !teamResult && question.correctAnswerLabel && (
+      {status === "reveal" && hideResults && (
+        <BlockAnswerKeptBanner hasSubmitted={hasSubmitted} />
+      )}
+      {showBlockSummary && blockSummary && (
+        <BlockSummary
+          summary={blockSummary}
+          blockText={question.blockText}
+          variant="phone"
+          myTeamId={myTeamId}
+        />
+      )}
+      {showReveal &&
+        !showBlockSummary &&
+        !teamResult &&
+        question.correctAnswerLabel && (
         <p className="rounded-md bg-foreground/10 px-3 py-2 text-sm">
           {t("correctAnswer", { answer: question.correctAnswerLabel })}
         </p>

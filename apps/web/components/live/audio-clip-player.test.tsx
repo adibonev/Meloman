@@ -96,6 +96,24 @@ describe("AudioClipPlayer", () => {
     expect(pauseSpy).not.toHaveBeenCalled();
   });
 
+  it("keeps the fallback controls hidden when a pause interrupts play()", async () => {
+    playSpy.mockImplementation(() =>
+      Promise.reject(new DOMException("interrupted", "AbortError"))
+    );
+    render(
+      createElement(AudioClipPlayer, {
+        active: true,
+        endsAtMs: 11_000,
+        questionId: "q1",
+        serverNowMs: 1_000,
+        signedUrl: "https://example.com/clip.mp3",
+      })
+    );
+    await act(async () => {});
+
+    expect(document.querySelector("audio")?.controls).toBe(false);
+  });
+
   it("does not start playback when inactive", () => {
     render(
       createElement(AudioClipPlayer, {

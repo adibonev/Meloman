@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   HostMediaControls,
+  isPlayInterrupted,
   useHostMediaControls,
   type MediaControlLabels,
 } from "@/components/live/host-media-controls";
@@ -53,7 +54,8 @@ export function VideoClipPlayer({
     video
       .play()
       .then(() => setMuted(false))
-      .catch(() => {
+      .catch((error: unknown) => {
+        if (isPlayInterrupted(error)) return;
         video.muted = true;
         setMuted(true);
         video.play().catch(() => {});

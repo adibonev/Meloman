@@ -42,6 +42,15 @@ export function isReplayShortcut(event: ShortcutEvent): boolean {
 }
 
 /**
+ * True when play() was cut short by a pause() or a new source before it
+ * started: a normal race (the host pauses right after a replay, the reveal
+ * pauses a clip still loading), not the browser blocking sound.
+ */
+export function isPlayInterrupted(error: unknown): boolean {
+  return error instanceof DOMException && error.name === "AbortError";
+}
+
+/**
  * Host playback controls for a question clip on the TV: replay from 0
  * (button or R) and pause/play, as many times as needed, in any state.
  * Purely local to this screen: phones never play the clip, and the

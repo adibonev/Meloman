@@ -8,6 +8,7 @@ import {
   blockPointsByTeam,
   blockRevealMode,
   buildBlockSummary,
+  questionPointsHidden,
   scoresBeforeBlock,
   type BlockRevealMode,
   type BlockSummary,
@@ -20,7 +21,8 @@ export type BlockReveal = {
   // Set in "summary" mode only.
   summary: BlockSummary | null;
   // Team totals safe to show players: before the block while it is
-  // "hidden", unchanged otherwise.
+  // "hidden", before the current question while it is open, unchanged
+  // otherwise.
   maskScores: <T extends { id: string; totalScore: number }>(teams: T[]) => T[];
 };
 
@@ -31,9 +33,31 @@ const NORMAL: BlockReveal = {
 };
 
 /**
- * What players and the TV may see about the current question's block (see
- * block-reveal.ts). Grading is untouched; this only decides what leaves
- * the server.
+ * Totals without the points already won on the open question, so the
+ * leaderboard can't tell who answered it right.
+ */
+async function maskOpenQuestion(
+  sessionId: string,
+  questionId: string
+): Promise<BlockReveal> {
+  const rows = await db
+    .select({ teamId: answers.teamId, pointsAwarded: answers.pointsAwarded })
+    .from(answers)
+    .innerJoin(teams, eq(teams.id, answers.teamId))
+    .where(
+      and(eq(teams.sessionId, sessionId), eq(answers.questionId, questionId))
+    );
+  const points = new Map(rows.map((row) => [row.teamId, row.pointsAwarded]));
+  return {
+    ...NORMAL,
+    maskScores: (teamRows) => scoresBeforeBlock(teamRows, points),
+  };
+}
+
+/**
+ * What players and the TV may see about the current question and its
+ * block (see block-reveal.ts). Grading is untouched; this only decides
+ * what leaves the server.
  */
 export async function loadBlockReveal(input: {
   sessionId: string;
@@ -42,14 +66,18 @@ export async function loadBlockReveal(input: {
   currentQuestionId: string | null;
   locale: string;
 }): Promise<BlockReveal> {
-  if (!input.currentQuestionId) return NORMAL;
+  const questionId = input.currentQuestionId;
+  if (!questionId) return NORMAL;
 
   const [current] = await db
     .select({ parentQuestionId: questions.parentQuestionId })
     .from(questions)
-    .where(eq(questions.id, input.currentQuestionId))
+    .where(eq(questions.id, questionId))
     .limit(1);
-  if (!current?.parentQuestionId) return NORMAL;
+  const openQuestion = questionPointsHidden(input)
+    ? () => maskOpenQuestion(input.sessionId, questionId)
+    : () => Promise.resolve(NORMAL);
+  if (!current?.parentQuestionId) return openQuestion();
 
   const parts = await db
     .select({
@@ -74,7 +102,7 @@ export async function loadBlockReveal(input: {
       total: parts.length,
     },
   });
-  if (mode === "normal") return NORMAL;
+  if (mode === "normal") return openQuestion();
 
   const blockAnswers = await db
     .select({

@@ -3,6 +3,8 @@ import {
   blockRevealMode,
   buildBlockSummary,
   correctAnswerLabel,
+  questionPointsHidden,
+  questionResultsVisible,
   scoresBeforeBlock,
   type BlockPart,
 } from "./block-reveal";
@@ -141,5 +143,54 @@ describe("buildBlockSummary", () => {
       ["b", 4],
       ["a", 0],
     ]);
+  });
+});
+
+describe("questionResultsVisible", () => {
+  it("keeps the answer and result back while the question runs", () => {
+    expect(questionResultsVisible({ status: "active", mode: "normal" })).toBe(
+      false
+    );
+    expect(questionResultsVisible({ status: "paused", mode: "normal" })).toBe(
+      false
+    );
+  });
+
+  it("shows them at the reveal of a plain question or the block's end", () => {
+    expect(questionResultsVisible({ status: "reveal", mode: "normal" })).toBe(
+      true
+    );
+    expect(questionResultsVisible({ status: "reveal", mode: "summary" })).toBe(
+      true
+    );
+  });
+
+  it("never shows them for a block part still in play", () => {
+    expect(questionResultsVisible({ status: "reveal", mode: "hidden" })).toBe(
+      false
+    );
+  });
+});
+
+describe("questionPointsHidden", () => {
+  it("hides the open question's points while teams answer", () => {
+    expect(
+      questionPointsHidden({ status: "active", pausedFromStatus: null })
+    ).toBe(true);
+    expect(
+      questionPointsHidden({ status: "paused", pausedFromStatus: "active" })
+    ).toBe(true);
+  });
+
+  it("shows them once the question is revealed", () => {
+    expect(
+      questionPointsHidden({ status: "reveal", pausedFromStatus: null })
+    ).toBe(false);
+    expect(
+      questionPointsHidden({ status: "paused", pausedFromStatus: "reveal" })
+    ).toBe(false);
+    expect(
+      questionPointsHidden({ status: "between_rounds", pausedFromStatus: null })
+    ).toBe(false);
   });
 });

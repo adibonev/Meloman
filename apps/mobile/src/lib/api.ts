@@ -240,6 +240,9 @@ export type PlayState = {
   } | null;
   isEliminated: boolean;
   cutoffApplied: boolean;
+  // Mid-block the server keeps the answer and the result back until the
+  // block's last part. Optional: older servers don't send it.
+  blockResultsHidden?: boolean;
 };
 
 export function getPlayState(code: string) {

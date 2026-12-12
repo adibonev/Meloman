@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@meloman/db";
 import { gameSessions, teams } from "@meloman/db/schema";
+import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import { apiError, requireUser } from "@/lib/api/guard";
 import { createTeam, joinTeam } from "@/lib/live-quiz/play-service";
 import { createTeamSchema, joinTeamSchema } from "@/lib/schemas/play";
@@ -29,7 +30,12 @@ export async function GET(_request: Request, { params }: Params) {
   const { code } = await params;
 
   const [s] = await db
-    .select({ id: gameSessions.id })
+    .select({
+      id: gameSessions.id,
+      status: gameSessions.status,
+      pausedFromStatus: gameSessions.pausedFromStatus,
+      currentQuestionId: gameSessions.currentQuestionId,
+    })
     .from(gameSessions)
     .where(eq(gameSessions.joinCode, code.toUpperCase()))
     .limit(1);
@@ -50,7 +56,19 @@ export async function GET(_request: Request, { params }: Params) {
     .where(eq(teams.sessionId, s.id))
     .orderBy(desc(teams.totalScore));
 
-  return NextResponse.json({ teams: rows });
+  // Mid-block, totals from before the block (see block-reveal.ts).
+  const blockReveal = await loadBlockReveal({
+    sessionId: s.id,
+    status: s.status,
+    pausedFromStatus: s.pausedFromStatus,
+    currentQuestionId: s.currentQuestionId,
+    locale: "bg",
+  });
+  const visible = blockReveal
+    .maskScores(rows)
+    .sort((a, b) => b.totalScore - a.totalScore);
+
+  return NextResponse.json({ teams: visible });
 }
 
 /**

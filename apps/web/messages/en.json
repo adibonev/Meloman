@@ -768,7 +768,10 @@
     "yearAutoDecadeHint": "Type the year and the decade is picked for you.",
     "centuryLabel": "{century}..",
     "pickDecadeFirst": "Pick a decade.",
-    "wagerBadge": "Stake up to {max} pts"
+    "wagerBadge": "Stake up to {max} pts",
+    "blockAnswerKept": "Answer saved",
+    "blockNoAnswer": "No answer from your team",
+    "blockResultLater": "You will see the result after the last sub-question."
   },
   "HostPresent": {
     "eyebrow": "Live presentation",
@@ -855,7 +858,18 @@
     "unlockSoundHint": "The browser keeps sound off until you click once on this screen.",
     "wagerBadge": "Stake up to {max} pts",
     "playMedia": "▶ Play",
-    "wagerStake": "Stake {wager}"
+    "wagerStake": "Stake {wager}",
+    "blockAnswersLocked": "Answers saved — results after the last sub-question"
+  },
+  "BlockSummary": {
+    "eyebrow": "Question block",
+    "title": "Block results",
+    "yourTeamPoints": "Your team: {points} of {max} pts",
+    "answersHeading": "Correct answers",
+    "pointsHeading": "Points on this block",
+    "teamPoints": "{points}/{max}",
+    "partCorrect": "Correct",
+    "partWrong": "Wrong or no answer"
   },
   "HostLobby": {
     "eyebrow": "Live session",

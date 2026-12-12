@@ -768,7 +768,10 @@
     "yearAutoDecadeHint": "Напиши годината и десетилетието се избира само.",
     "centuryLabel": "{century}..",
     "pickDecadeFirst": "Избери десетилетие.",
-    "wagerBadge": "Залог до {max} т."
+    "wagerBadge": "Залог до {max} т.",
+    "blockAnswerKept": "Отговорът е записан",
+    "blockNoAnswer": "Без отговор от отбора",
+    "blockResultLater": "Резултатът ще се види след последния подвъпрос."
   },
   "HostPresent": {
     "eyebrow": "Live presentation",
@@ -855,7 +858,18 @@
     "unlockSoundHint": "Браузърът спира звука, докато не цъкнеш веднъж на този екран.",
     "wagerBadge": "Залог до {max} т.",
     "playMedia": "▶ Пусни",
-    "wagerStake": "Залог {wager}"
+    "wagerStake": "Залог {wager}",
+    "blockAnswersLocked": "Отговорите са записани — резултатът е след последния подвъпрос"
+  },
+  "BlockSummary": {
+    "eyebrow": "Блок от въпроси",
+    "title": "Резултат от блока",
+    "yourTeamPoints": "Вашият отбор: {points} от {max} т.",
+    "answersHeading": "Верните отговори",
+    "pointsHeading": "Точки от блока",
+    "teamPoints": "{points}/{max}",
+    "partCorrect": "Вярно",
+    "partWrong": "Грешно или без отговор"
   },
   "HostLobby": {
     "eyebrow": "Live session",

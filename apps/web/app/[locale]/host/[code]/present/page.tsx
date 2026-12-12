@@ -36,6 +36,8 @@ import { getDownloadUrl } from "@/lib/r2";
 import { getRequestOrigin } from "@/lib/origin";
 import { resolveQuestionContent } from "@/lib/question-content";
 import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
+import { loadBlockReveal } from "@/lib/live-quiz/block-results";
+import { BlockSummary } from "@/components/live/block-summary";
 import { AutoRevealOnTimeout } from "../auto-reveal-on-timeout";
 import { LiveHost } from "../live-host";
 import { PresentationShell } from "./presentation-shell";
@@ -184,7 +186,22 @@ export default async function HostPresentPage({
     return acc;
   }, {});
 
-  const leaderboardTeams: LeaderboardTeam[] = sessionTeams.map((team) => ({
+  // Mid-block the TV must not give the parts away: no answers, no
+  // right/wrong, and the leaderboard stays at the totals from before the
+  // block. The last part's reveal shows the whole block at once.
+  const blockReveal = await loadBlockReveal({
+    sessionId: row.sessionId,
+    status: row.status,
+    pausedFromStatus: row.pausedFromStatus,
+    currentQuestionId: row.currentQuestionId,
+    locale,
+  });
+  const hideResults = blockReveal.mode === "hidden";
+  const showReveal = row.status === "reveal" && !hideResults;
+
+  const leaderboardTeams: LeaderboardTeam[] = blockReveal.maskScores(
+    sessionTeams
+  ).map((team) => ({
     id: team.id,
     name: team.name,
     color: team.color,
@@ -248,14 +265,16 @@ export default async function HostPresentPage({
   const currentOptions = resolvedQuestion?.options ?? baseOptions;
   const questionText =
     resolvedQuestion?.questionText ?? currentQuestion?.questionText ?? "";
-  const correctAnswerLabel = currentQuestion
-    ? getCorrectAnswerLabel(
-        currentQuestion.questionType,
-        currentQuestion.correctAnswer,
-        currentOptions
-      )
-    : null;
+  const correctAnswerLabel =
+    currentQuestion && !hideResults
+      ? getCorrectAnswerLabel(
+          currentQuestion.questionType,
+          currentQuestion.correctAnswer,
+          currentOptions
+        )
+      : null;
   const correctIndex =
+    !hideResults &&
     currentQuestion?.questionType === "multiple_choice" &&
     typeof currentQuestion.correctAnswer === "number"
       ? currentQuestion.correctAnswer
@@ -264,7 +283,7 @@ export default async function HostPresentPage({
 
   // Betting question at reveal: every team's stake and what it won or lost.
   const wagerResults =
-    currentQuestion?.isWager && row.status === "reveal"
+    currentQuestion?.isWager && showReveal
       ? await db
           .select({
             teamId: teams.id,
@@ -526,7 +545,16 @@ export default async function HostPresentPage({
           </div>
         )}
 
+        {row.status === "reveal" && blockReveal.summary && (
+          <BlockSummary
+            summary={blockReveal.summary}
+            blockText={extras.blockText}
+            variant="tv"
+          />
+        )}
+
         {currentQuestion &&
+          !(row.status === "reveal" && blockReveal.summary) &&
           (row.status === "active" || row.status === "reveal") && (
             <div className="flex w-full max-w-5xl flex-col items-center gap-8">
               <div className="flex w-full items-center justify-between text-xs uppercase tracking-widest text-muted-foreground">
@@ -562,8 +590,12 @@ export default async function HostPresentPage({
                   blankCountLabel={t("lyricBlankCount", {
                     count: getStringArray(currentQuestion.correctAnswer).length,
                   })}
-                  reveal={row.status === "reveal"}
-                  correctWords={getStringArray(currentQuestion.correctAnswer)}
+                  reveal={showReveal}
+                  correctWords={
+                    hideResults
+                      ? []
+                      : getStringArray(currentQuestion.correctAnswer)
+                  }
                   perBlankPointsLabel={t("lyricBlankPointsEach", {
                     points: currentQuestion.pointsBase,
                   })}
@@ -571,7 +603,9 @@ export default async function HostPresentPage({
                 />
               ) : currentQuestion.questionType === "decade" ? (
                 <DecadeYearDisplay
-                  correctYear={getNumber(currentQuestion.correctAnswer)}
+                  correctYear={
+                    hideResults ? null : getNumber(currentQuestion.correctAnswer)
+                  }
                   decadeLabel={t("decadeCardLabel")}
                   decadePointsLabel={t("decadePoints", {
                     points: currentQuestion.pointsBase,
@@ -582,7 +616,7 @@ export default async function HostPresentPage({
                   })}
                   promptLabel={t("decadePrompt")}
                   questionText={questionText}
-                  reveal={row.status === "reveal"}
+                  reveal={showReveal}
                 />
               ) : (
                 <h2 className="font-heading text-5xl font-black uppercase tracking-wider md:text-6xl">
@@ -618,7 +652,7 @@ export default async function HostPresentPage({
                   signedUrl={extras.media.signedUrl}
                   questionId={currentQuestion.id}
                   active={row.status === "active"}
-                  reveal={row.status === "reveal"}
+                  reveal={showReveal}
                   blurPx={extras.media.blurPx}
                   endsAtMs={questionEndsAtMs}
                   serverNowMs={row.serverNowMs}
@@ -634,7 +668,7 @@ export default async function HostPresentPage({
                     alt={questionText}
                     attribution={currentQuestion.mediaAttribution ?? null}
                     blurPx={currentQuestion.mediaBlurPx ?? null}
-                    reveal={row.status === "reveal"}
+                    reveal={showReveal}
                     signedUrl={signedImageUrl}
                   />
                 )}
@@ -649,9 +683,9 @@ export default async function HostPresentPage({
                     {currentOptions.map((option, index) => {
                       const image = extras.optionImages[index] ?? null;
                       const isCorrect =
-                        row.status === "reveal" && correctIndex === index;
+                        showReveal && correctIndex === index;
                       const isWrong =
-                        row.status === "reveal" && correctIndex !== index;
+                        showReveal && correctIndex !== index;
                       return (
                         <li
                           key={`${currentQuestion.id}-${option}`}
@@ -688,7 +722,11 @@ export default async function HostPresentPage({
                   </ol>
                 )}
 
-              {row.status === "reveal" &&
+              {row.status === "reveal" && hideResults && (
+                <RevealBanner text={t("blockAnswersLocked")} />
+              )}
+
+              {showReveal &&
                 correctAnswerLabel &&
                 currentQuestion.questionType !== "lyric_blank" &&
                 currentQuestion.questionType !== "decade" && (

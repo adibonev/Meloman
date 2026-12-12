@@ -37,6 +37,7 @@ import { getRequestOrigin } from "@/lib/origin";
 import { resolveQuestionContent } from "@/lib/question-content";
 import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
+import { questionResultsVisible } from "@/lib/live-quiz/block-reveal";
 import { BlockSummary } from "@/components/live/block-summary";
 import { AutoRevealOnTimeout } from "../auto-reveal-on-timeout";
 import { LiveHost } from "../live-host";
@@ -197,7 +198,12 @@ export default async function HostPresentPage({
     locale,
   });
   const hideResults = blockReveal.mode === "hidden";
-  const showReveal = row.status === "reveal" && !hideResults;
+  // Correct answers leave the server only once revealed, so a phone or
+  // laptop opening this page can't read them while the question runs.
+  const showReveal = questionResultsVisible({
+    status: row.status,
+    mode: blockReveal.mode,
+  });
 
   const leaderboardTeams: LeaderboardTeam[] = blockReveal.maskScores(
     sessionTeams
@@ -266,7 +272,7 @@ export default async function HostPresentPage({
   const questionText =
     resolvedQuestion?.questionText ?? currentQuestion?.questionText ?? "";
   const correctAnswerLabel =
-    currentQuestion && !hideResults
+    currentQuestion && showReveal
       ? getCorrectAnswerLabel(
           currentQuestion.questionType,
           currentQuestion.correctAnswer,
@@ -274,7 +280,7 @@ export default async function HostPresentPage({
         )
       : null;
   const correctIndex =
-    !hideResults &&
+    showReveal &&
     currentQuestion?.questionType === "multiple_choice" &&
     typeof currentQuestion.correctAnswer === "number"
       ? currentQuestion.correctAnswer
@@ -592,9 +598,9 @@ export default async function HostPresentPage({
                   })}
                   reveal={showReveal}
                   correctWords={
-                    hideResults
-                      ? []
-                      : getStringArray(currentQuestion.correctAnswer)
+                    showReveal
+                      ? getStringArray(currentQuestion.correctAnswer)
+                      : []
                   }
                   perBlankPointsLabel={t("lyricBlankPointsEach", {
                     points: currentQuestion.pointsBase,
@@ -604,7 +610,7 @@ export default async function HostPresentPage({
               ) : currentQuestion.questionType === "decade" ? (
                 <DecadeYearDisplay
                   correctYear={
-                    hideResults ? null : getNumber(currentQuestion.correctAnswer)
+                    showReveal ? getNumber(currentQuestion.correctAnswer) : null
                   }
                   decadeLabel={t("decadeCardLabel")}
                   decadePointsLabel={t("decadePoints", {

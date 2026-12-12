@@ -102,6 +102,30 @@ describe("VideoClipPlayer host controls", () => {
     expect(pauseSpy).toHaveBeenCalledTimes(1);
   });
 
+  it("does not mute the clip when a pause interrupts play()", async () => {
+    playSpy.mockImplementation(() =>
+      Promise.reject(new DOMException("interrupted", "AbortError"))
+    );
+    render(createElement(VideoClipPlayer, props()));
+    await act(async () => {});
+
+    expect(video().muted).toBe(false);
+    expect(screen.queryByRole("button", { name: "Sound on" })).toBeNull();
+  });
+
+  it("falls back to muted, with a sound-on button, when sound is blocked", async () => {
+    playSpy
+      .mockImplementationOnce(() =>
+        Promise.reject(new DOMException("blocked", "NotAllowedError"))
+      )
+      .mockImplementation(() => Promise.resolve());
+    render(createElement(VideoClipPlayer, props()));
+    await act(async () => {});
+
+    expect(video().muted).toBe(true);
+    expect(screen.getByRole("button", { name: "Sound on" })).toBeTruthy();
+  });
+
   it("hides the controls when no labels are given", () => {
     render(createElement(VideoClipPlayer, props({ controls: undefined })));
     expect(screen.queryByRole("button")).toBeNull();

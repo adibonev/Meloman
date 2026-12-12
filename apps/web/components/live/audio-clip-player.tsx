@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   HostMediaControls,
+  isPlayInterrupted,
   useHostMediaControls,
   type MediaControlLabels,
 } from "@/components/live/host-media-controls";
@@ -51,7 +52,9 @@ export function AudioClipPlayer({
     // let the host recover; we don't crash the presentation. Caller is
     // expected to give us a fresh `key` per question, so this error state
     // resets cleanly on the next question.
-    audio.play()?.catch(() => setHasError(true));
+    audio.play()?.catch((error: unknown) => {
+      if (!isPlayInterrupted(error)) setHasError(true);
+    });
   }, []);
   const { playing, replay, togglePlay, takenOverRef } = useHostMediaControls(
     audioRef,

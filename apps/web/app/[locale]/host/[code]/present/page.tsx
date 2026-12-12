@@ -677,7 +677,11 @@ export default async function HostPresentPage({
                 signedImageUrl && (
                   <BlurredImage
                     alt={questionText}
-                    attribution={currentQuestion.mediaAttribution ?? null}
+                    attribution={
+                      showReveal
+                        ? (currentQuestion.mediaAttribution ?? null)
+                        : null
+                    }
                     blurPx={currentQuestion.mediaBlurPx ?? null}
                     reveal={showReveal}
                     signedUrl={signedImageUrl}

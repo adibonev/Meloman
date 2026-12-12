@@ -347,7 +347,11 @@ export default async function PlayLobbyPage({
         signedImageUrl,
         // The blurred copy is blurred already.
         mediaBlurPx: resultsVisible ? (currentQuestion.mediaBlurPx ?? null) : 0,
-        mediaAttribution: currentQuestion.mediaAttribution ?? null,
+        // The photo credit can name the answer ("Image from Wikipedia
+        // (Freddie Mercury)…"), so it comes with the reveal too.
+        mediaAttribution: resultsVisible
+          ? (currentQuestion.mediaAttribution ?? null)
+          : null,
         questionImage,
         optionImages: extras?.optionImages ?? [],
         blockText: extras?.blockText ?? null,

@@ -9,6 +9,7 @@ import { JsonLd } from "@/components/json-ld";
 import { ShareButtons } from "@/components/share-buttons";
 import { SpotifyIcon, YouTubeIcon } from "@/components/brand-icons";
 import { SITE_URL } from "@/lib/site";
+import { dailyAnswerOpen, dailyPublished } from "@/lib/daily-stage";
 
 type SongPayload = {
   title?: string;
@@ -27,8 +28,12 @@ type MysteryPayload = {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
+// A day not out yet, or today's mystery artist before its answer, has no
+// page of its own: the archive must not give the answer away early.
 async function loadRow(date: string) {
   if (!DATE_RE.test(date)) return null;
+  const now = new Date();
+  if (!dailyPublished(date, now)) return null;
   const [row] = await db
     .select({
       contentType: dailyContent.contentType,
@@ -37,6 +42,9 @@ async function loadRow(date: string) {
     .from(dailyContent)
     .where(eq(dailyContent.contentDate, date))
     .limit(1);
+  if (row?.contentType === "mystery_artist" && !dailyAnswerOpen(date, now)) {
+    return null;
+  }
   return row ?? null;
 }
 

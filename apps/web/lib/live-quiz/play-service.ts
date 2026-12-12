@@ -27,6 +27,8 @@ import {
 } from "@/lib/live-quiz/wager";
 import { getOverlay } from "@/lib/question-content";
 import { getDownloadUrl } from "@/lib/r2";
+import { blurredImagePath } from "@/lib/live-quiz/blurred-image";
+import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
 import {
   TEAM_COLORS,
@@ -574,7 +576,10 @@ export type PlayStateResult =
  */
 export async function getPlayState(
   userId: string,
-  code: string
+  code: string,
+  // Base for links into this app (the blurred picture), e.g.
+  // https://meloman.bg.
+  origin: string
 ): Promise<PlayStateResult> {
   const upperCode = code.toUpperCase();
 
@@ -714,14 +719,24 @@ export async function getPlayState(
     if (q) {
       const options = getStringArray(q.options);
       // Audio is never streamed to phones (CLAUDE.md §4.9 — plays on the
-      // venue PA only). Image-reveal gets a signed URL so the phone shows
-      // the same blurred photo as the TV.
+      // venue PA only). Image-reveal shows the TV's photo: blurred on the
+      // server until the reveal (see blurred-image.ts), sharp after it.
       let signedImageUrl: string | null = null;
       if (q.questionType === "image_reveal" && q.mediaUrl) {
-        try {
-          signedImageUrl = await getDownloadUrl(q.mediaUrl);
-        } catch (err) {
-          console.error("R2 image signed URL failed (play api):", err);
+        if (!revealed) {
+          signedImageUrl =
+            origin +
+            blurredImagePath(
+              q.id,
+              q.mediaUrl,
+              q.mediaBlurPx ?? IMAGE_BLUR_DEFAULT_PX
+            );
+        } else {
+          try {
+            signedImageUrl = await getDownloadUrl(q.mediaUrl);
+          } catch (err) {
+            console.error("R2 image signed URL failed (play api):", err);
+          }
         }
       }
       question = {

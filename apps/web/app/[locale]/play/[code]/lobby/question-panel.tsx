@@ -576,6 +576,8 @@ export function QuestionPanel({
 
       {question.questionImage && (
         <PreloadedImage
+          // The blurred copy is swapped for the sharp picture at the reveal.
+          key={question.questionImage.key}
           mediaKey={question.questionImage.key}
           signedUrl={question.questionImage.signedUrl}
           alt={question.questionText}

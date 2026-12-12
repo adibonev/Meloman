@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
-import { desc, sql } from "drizzle-orm";
+import { desc, lte, sql } from "drizzle-orm";
 import { db } from "@meloman/db";
 import { dailyContent } from "@meloman/db/schema";
 import { getPageParams, pageMeta } from "@/lib/pagination";
+import { dailyAnswerOpen, dailyToday } from "@/lib/daily-stage";
 
 type SongPayload = { title?: string; artist?: string };
 type MysteryPayload = { name?: string };
@@ -15,8 +16,15 @@ type MysteryPayload = { name?: string };
 export async function GET(request: Request) {
   const params = getPageParams(new URL(request.url).searchParams);
 
+  // Days not out yet stay out of the archive, and today's mystery artist
+  // shows no name until its answer is out.
+  const now = new Date();
+  const published = lte(dailyContent.contentDate, dailyToday(now));
   const [[{ total }], rows] = await Promise.all([
-    db.select({ total: sql<number>`count(*)` }).from(dailyContent),
+    db
+      .select({ total: sql<number>`count(*)` })
+      .from(dailyContent)
+      .where(published),
     db
       .select({
         contentDate: dailyContent.contentDate,
@@ -24,6 +32,7 @@ export async function GET(request: Request) {
         payload: dailyContent.payload,
       })
       .from(dailyContent)
+      .where(published)
       .orderBy(desc(dailyContent.contentDate))
       .limit(params.limit)
       .offset(params.offset),
@@ -35,7 +44,9 @@ export async function GET(request: Request) {
       ? [(r.payload as SongPayload).title, (r.payload as SongPayload).artist]
           .filter(Boolean)
           .join(" — ")
-      : ((r.payload as MysteryPayload).name ?? "");
+      : dailyAnswerOpen(r.contentDate, now)
+        ? ((r.payload as MysteryPayload).name ?? "")
+        : "";
     return {
       contentDate: r.contentDate,
       contentType: r.contentType,

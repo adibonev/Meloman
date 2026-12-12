@@ -20,6 +20,8 @@ import { resolveQuestionContent } from "@/lib/question-content";
 import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import { questionResultsVisible } from "@/lib/live-quiz/block-reveal";
+import { blurredImagePath } from "@/lib/live-quiz/blurred-image";
+import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import { CaptainControls } from "./captain-controls";
 import { LiveLobby } from "./live-lobby";
 import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
@@ -231,29 +233,13 @@ export default async function PlayLobbyPage({
     : null;
   const options = resolved?.options ?? baseOptions;
 
-  // Image-reveal questions get a signed URL so the player phone shows the
-  // same blurred photo that the host TV does. Audio is intentionally NOT
-  // streamed to phones (CLAUDE.md §4.9: audio plays only on the venue PA so
-  // players can't capture and Shazam it).
-  let signedImageUrl: string | null = null;
-  if (
-    currentQuestion?.questionType === "image_reveal" &&
-    currentQuestion.mediaUrl
-  ) {
-    try {
-      signedImageUrl = await getDownloadUrl(currentQuestion.mediaUrl);
-    } catch (err) {
-      console.error("R2 image signed URL failed (player):", err);
-    }
-  }
-
   // Block context, question picture and option images. Only pictures go
   // to phones: audio and video play on the venue screen alone (CLAUDE.md
   // §4.9, so the room can't Shazam a clip from a phone).
   const extras = currentQuestion
     ? await loadQuestionExtras(sessionRow.quizId, currentQuestion.id)
     : null;
-  const questionImage =
+  const ownPicture =
     extras?.media?.kind === "image"
       ? {
           key: extras.media.key,
@@ -278,6 +264,42 @@ export default async function PlayLobbyPage({
     status: sessionRow.status,
     mode: blockReveal.mode,
   });
+
+  // A picture that is blurred until the reveal reaches the phone blurred
+  // on the server, so neither its URL nor devtools show it sharp. The
+  // sharp one comes at the reveal. Image-reveal photos are the same
+  // picture the TV shows; audio never goes to phones (CLAUDE.md §4.9).
+  let signedImageUrl: string | null = null;
+  if (
+    currentQuestion?.questionType === "image_reveal" &&
+    currentQuestion.mediaUrl
+  ) {
+    if (!resultsVisible) {
+      signedImageUrl = blurredImagePath(
+        currentQuestion.id,
+        currentQuestion.mediaUrl,
+        currentQuestion.mediaBlurPx ?? IMAGE_BLUR_DEFAULT_PX
+      );
+    } else {
+      try {
+        signedImageUrl = await getDownloadUrl(currentQuestion.mediaUrl);
+      } catch (err) {
+        console.error("R2 image signed URL failed (player):", err);
+      }
+    }
+  }
+  const questionImage =
+    ownPicture && ownPicture.blurPx && !resultsVisible && currentQuestion
+      ? {
+          key: `blurred:${ownPicture.key}`,
+          signedUrl: blurredImagePath(
+            currentQuestion.id,
+            ownPicture.key,
+            ownPicture.blurPx
+          ),
+          blurPx: null,
+        }
+      : ownPicture;
 
   // Player is eliminated iff a per-round cutoff has flipped them to
   // is_active=false. They still see the quiz, just can't submit.
@@ -323,7 +345,8 @@ export default async function PlayLobbyPage({
           currentQuestion.correctAnswer
         ),
         signedImageUrl,
-        mediaBlurPx: currentQuestion.mediaBlurPx ?? null,
+        // The blurred copy is blurred already.
+        mediaBlurPx: resultsVisible ? (currentQuestion.mediaBlurPx ?? null) : 0,
         mediaAttribution: currentQuestion.mediaAttribution ?? null,
         questionImage,
         optionImages: extras?.optionImages ?? [],

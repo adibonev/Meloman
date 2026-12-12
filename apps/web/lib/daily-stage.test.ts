@@ -1,4 +1,10 @@
-import { mysteryStageForHour, sofiaHour } from "./daily-stage";
+import {
+  dailyAnswerOpen,
+  dailyPublished,
+  mysteryStageForHour,
+  sofiaHour,
+  visibleMysteryPayload,
+} from "./daily-stage";
 
 describe("mysteryStageForHour", () => {
   test("stage 0 before 14:00 — photo only, full XP", () => {
@@ -65,5 +71,53 @@ describe("sofiaHour", () => {
     expect(sofiaHour(new Date("2026-07-01T09:00:00Z"))).toBe(12);
     // 2026-01-01 → EET (UTC+2): 09:00Z = 11:00 Sofia.
     expect(sofiaHour(new Date("2026-01-01T09:00:00Z"))).toBe(11);
+  });
+});
+
+// December: Sofia is UTC+2, so 22:00 there is 20:00 UTC.
+const morning = new Date("2026-12-12T09:00:00Z"); // 11:00 Sofia
+const night = new Date("2026-12-12T20:30:00Z"); // 22:30 Sofia
+
+describe("dailyPublished", () => {
+  it("hides days after today", () => {
+    expect(dailyPublished("2026-12-12", morning)).toBe(true);
+    expect(dailyPublished("2026-12-11", morning)).toBe(true);
+    expect(dailyPublished("2026-12-13", morning)).toBe(false);
+  });
+});
+
+describe("dailyAnswerOpen", () => {
+  it("opens past days, and today from 22:00", () => {
+    expect(dailyAnswerOpen("2026-12-11", morning)).toBe(true);
+    expect(dailyAnswerOpen("2026-12-12", morning)).toBe(false);
+    expect(dailyAnswerOpen("2026-12-12", night)).toBe(true);
+    expect(dailyAnswerOpen("2026-12-13", night)).toBe(false);
+  });
+});
+
+describe("visibleMysteryPayload", () => {
+  const payload = {
+    name: "Artist",
+    story: "Story",
+    hints: ["h1", "h2"],
+    blurredImageUrl: "x.jpg",
+  };
+
+  it("keeps the artist out until the answer is out", () => {
+    const visible = visibleMysteryPayload(payload, "2026-12-12", morning);
+    expect(visible).toEqual({ hints: [], blurredImageUrl: "x.jpg" });
+  });
+
+  it("shows only the hints unlocked so far", () => {
+    const afternoon = new Date("2026-12-12T13:00:00Z"); // 15:00 Sofia
+    expect(
+      visibleMysteryPayload(payload, "2026-12-12", afternoon).hints
+    ).toEqual(["h1"]);
+  });
+
+  it("shows everything once the answer is out", () => {
+    expect(visibleMysteryPayload(payload, "2026-12-12", night)).toEqual(
+      payload
+    );
   });
 });

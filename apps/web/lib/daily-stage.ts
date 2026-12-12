@@ -65,3 +65,44 @@ export function mysteryStageNow(
 ): MysteryStage {
   return mysteryStageForHour(sofiaHour(now), totalHints);
 }
+
+/** The day /daily treats as today, "YYYY-MM-DD" (UTC, as everywhere). */
+export function dailyToday(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/** Days after today are not out yet: nothing about them may show. */
+export function dailyPublished(contentDate: string, now: Date): boolean {
+  return contentDate <= dailyToday(now);
+}
+
+/**
+ * Whether a day's answer may show: past days, and today from 22:00.
+ * Everywhere else (pages, archive, API) keeps the mystery artist hidden
+ * until then, not only the /daily card.
+ */
+export function dailyAnswerOpen(contentDate: string, now: Date): boolean {
+  const today = dailyToday(now);
+  if (contentDate < today) return true;
+  if (contentDate > today) return false;
+  return mysteryStageNow(now, 0).answerRevealed;
+}
+
+/**
+ * A mystery-artist payload cut to what may show now: the hints unlocked
+ * so far, and the name and story only once the answer is out.
+ */
+export function visibleMysteryPayload<
+  T extends { name?: string; story?: string; hints?: string[] },
+>(payload: T, contentDate: string, now: Date): T {
+  if (dailyAnswerOpen(contentDate, now)) return payload;
+  const hints = payload.hints ?? [];
+  const stage =
+    contentDate === dailyToday(now)
+      ? mysteryStageNow(now, hints.length)
+      : null;
+  const visible = { ...payload, hints: hints.slice(0, stage?.revealedHints ?? 0) };
+  delete visible.name;
+  delete visible.story;
+  return visible;
+}

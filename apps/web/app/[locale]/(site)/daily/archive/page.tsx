@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { desc, sql } from "drizzle-orm";
+import { desc, lte, sql } from "drizzle-orm";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { db } from "@meloman/db";
 import { dailyContent } from "@meloman/db/schema";
 import { Link } from "@/i18n/navigation";
 import { PaginationNav } from "@/components/pagination-nav";
 import { getPageParams, pageMeta } from "@/lib/pagination";
+import { dailyAnswerOpen, dailyToday } from "@/lib/daily-stage";
 
 type SongPayload = { title?: string; artist?: string };
 type MysteryPayload = { name?: string };
@@ -33,10 +34,15 @@ export default async function DailyArchivePage({
   const td = await getTranslations("Daily");
 
   const pageParams = getPageParams(await searchParams);
+  // Days not out yet stay hidden, and today's mystery artist shows no
+  // name until its answer is out.
+  const now = new Date();
+  const published = lte(dailyContent.contentDate, dailyToday(now));
   const [[{ total }], rows] = await Promise.all([
     db
       .select({ total: sql<number>`count(*)` })
-      .from(dailyContent),
+      .from(dailyContent)
+      .where(published),
     db
       .select({
         contentDate: dailyContent.contentDate,
@@ -44,6 +50,7 @@ export default async function DailyArchivePage({
         payload: dailyContent.payload,
       })
       .from(dailyContent)
+      .where(published)
       .orderBy(desc(dailyContent.contentDate))
       .limit(pageParams.limit)
       .offset(pageParams.offset),
@@ -74,7 +81,9 @@ export default async function DailyArchivePage({
                 ]
                   .filter(Boolean)
                   .join(" — ")
-              : ((r.payload as MysteryPayload).name ?? "");
+              : dailyAnswerOpen(r.contentDate, now)
+                ? ((r.payload as MysteryPayload).name ?? "")
+                : "";
             return (
               <li
                 key={r.contentDate}
@@ -89,7 +98,11 @@ export default async function DailyArchivePage({
                   <p className="font-medium">{label || "—"}</p>
                 </div>
                 <Link
-                  href={`/daily/${r.contentDate}`}
+                  href={
+                    r.contentDate === dailyToday(now)
+                      ? "/daily"
+                      : `/daily/${r.contentDate}`
+                  }
                   className="shrink-0 text-sm font-semibold text-primary hover:underline"
                 >
                   {t("open")} →

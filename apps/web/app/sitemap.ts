@@ -1,8 +1,9 @@
 import type { MetadataRoute } from "next";
-import { desc, eq, isNotNull } from "drizzle-orm";
+import { desc, eq, isNotNull, lt } from "drizzle-orm";
 import { db } from "@meloman/db";
 import { dailyContent, gameSessions, stories } from "@meloman/db/schema";
 import { SITE_URL } from "@/lib/site";
+import { dailyToday } from "@/lib/daily-stage";
 
 // Public routes for both locales (BG has no prefix, EN under /en —
 // localePrefix "as-needed"). Story + artist pages come from published
@@ -33,6 +34,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const days = await db
     .select({ contentDate: dailyContent.contentDate })
     .from(dailyContent)
+    // Past days only: today's and later pages don't exist yet.
+    .where(lt(dailyContent.contentDate, dailyToday(new Date())))
     .orderBy(desc(dailyContent.contentDate));
   for (const d of days) add(`/daily/${d.contentDate}`, now);
 

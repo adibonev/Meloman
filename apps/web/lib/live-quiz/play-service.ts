@@ -753,7 +753,9 @@ export async function getPlayState(
         blankCount: getBlankCount(q.questionType, q.correctAnswer),
         signedImageUrl,
         mediaBlurPx: q.mediaBlurPx ?? null,
-        mediaAttribution: q.mediaAttribution ?? null,
+        // The photo credit can name the answer ("Image from Wikipedia
+        // (Freddie Mercury)…"), so it comes with the reveal too.
+        mediaAttribution: revealed ? (q.mediaAttribution ?? null) : null,
         correctAnswerLabel: revealed
           ? getCorrectAnswerLabel(q.questionType, q.correctAnswer, options)
           : null,

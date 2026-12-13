@@ -1,4 +1,5 @@
 import type { SubmitAnswerInput } from "@/lib/schemas/play";
+import { decadeScore } from "@/lib/live-quiz/decade-results";
 
 export type SubmittedAnswer =
   | number
@@ -130,10 +131,6 @@ function getAcceptedTextAnswers(question: QuestionForGrading): string[] {
   return [...accepted];
 }
 
-function decadeFromYear(year: number): number {
-  return Math.floor(year / 10) * 10;
-}
-
 export function gradeAnswer(
   question: QuestionForGrading,
   submitted: SubmitAnswerInput
@@ -202,9 +199,10 @@ export function gradeAnswer(
 
   if (submitted.questionType === "decade") {
     if (typeof question.correctAnswer !== "number") return null;
-    const correctDecade = decadeFromYear(question.correctAnswer);
-    const yearCorrect = submitted.year === question.correctAnswer;
-    const decadeCorrect = yearCorrect || submitted.decade === correctDecade;
+    const { decadeCorrect, yearCorrect } = decadeScore(
+      question.correctAnswer,
+      submitted
+    );
     return {
       submittedAnswer: {
         decade: submitted.decade,

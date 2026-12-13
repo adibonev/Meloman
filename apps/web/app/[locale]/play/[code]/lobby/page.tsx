@@ -24,6 +24,7 @@ import { blurredImagePath } from "@/lib/live-quiz/blurred-image";
 import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import { CaptainControls } from "./captain-controls";
 import { LiveLobby } from "./live-lobby";
+import { TeamSwitcher } from "./team-switcher";
 import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
 import { QuestionPanel } from "./question-panel";
 
@@ -93,6 +94,7 @@ export default async function PlayLobbyPage({
         pausedFromStatus: gameSessions.pausedFromStatus,
         quizTitle: quizzes.title,
         quizTheme: quizzes.theme,
+        maxTeamSize: quizzes.maxTeamSize,
         quizId: gameSessions.quizId,
         currentQuestionId: gameSessions.currentQuestionId,
         questionEndsAt: gameSessions.questionEndsAt,
@@ -172,6 +174,37 @@ export default async function PlayLobbyPage({
     .leftJoin(users, eq(users.id, teamMembers.userId))
     .where(eq(teamMembers.teamId, myTeamId))
     .orderBy(asc(teamMembers.joinedAt));
+
+  // Other teams the player can move to — lobby only, so the query is
+  // skipped once the game is running.
+  const otherTeams =
+    sessionRow.status === "lobby"
+      ? await (async () => {
+          const counts = await db
+            .select({
+              teamId: teamMembers.teamId,
+              count: sql<number>`count(*)::int`,
+            })
+            .from(teamMembers)
+            .where(
+              inArray(
+                teamMembers.teamId,
+                sessionTeams.map((tm) => tm.id)
+              )
+            )
+            .groupBy(teamMembers.teamId);
+          const countOf = new Map(counts.map((c) => [c.teamId, c.count]));
+          return sessionTeams
+            .filter((tm) => tm.id !== myTeamId)
+            .map((tm) => ({
+              id: tm.id,
+              name: tm.name,
+              color: tm.color,
+              avatarEmoji: tm.avatarEmoji,
+              memberCount: countOf.get(tm.id) ?? 0,
+            }));
+        })()
+      : [];
 
   const [currentQuestion] = sessionRow.currentQuestionId
     ? await db
@@ -387,6 +420,18 @@ export default async function PlayLobbyPage({
           {t("yourTeam")}
         </p>
       </section>
+
+      {sessionRow.status === "lobby" && (
+        <TeamSwitcher
+          key={myTeam.id}
+          code={upperCode}
+          myTeamName={myTeam.name}
+          otherTeams={otherTeams}
+          maxTeamSize={sessionRow.maxTeamSize}
+          isLastMember={members.length <= 1}
+          isCaptain={isCaptain}
+        />
+      )}
 
       <CaptainControls
         code={upperCode}

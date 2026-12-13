@@ -54,6 +54,12 @@ export const transferCaptainSchema = z.object({
 
 export type TransferCaptainInput = z.infer<typeof transferCaptainSchema>;
 
+// Player moves to another team of the same session (lobby only). Who is
+// moving comes from the auth session, never from the form.
+export const switchTeamSchema = z.object({
+  teamId: z.string().uuid("teamIdInvalid"),
+});
+
 // The exact year is optional: the decade alone earns partial credit. An
 // empty form field arrives as "" (and a missing JSON key as undefined), so
 // both mean "no year" instead of failing the number coercion.

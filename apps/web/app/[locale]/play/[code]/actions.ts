@@ -12,15 +12,18 @@ import {
   createTeam,
   joinTeam,
   submitTeamAnswer,
+  switchTeam,
   transferCaptain,
   type CaptainTransferErrorKey,
   type SubmitAnswerErrorKey,
+  type SwitchTeamErrorKey,
 } from "@/lib/live-quiz/play-service";
 import {
   createTeamSchema,
   joinAsAnonymousSchema,
   joinTeamSchema,
   submitAnswerSchema,
+  switchTeamSchema,
   transferCaptainSchema,
 } from "@/lib/schemas/play";
 
@@ -59,6 +62,33 @@ export async function transferCaptainAction(
   }
 
   const result = await transferCaptain(userSession.user.id, code, parsed.data);
+  if ("errorKey" in result) return { errorKey: result.errorKey };
+  return { ok: true as const };
+}
+
+type SwitchTeamActionResult =
+  | { errorKey: "unauthorized" | "invalidData" | SwitchTeamErrorKey }
+  | { ok: true };
+
+/**
+ * Player moves to another team from the lobby (joined the wrong one by
+ * mistake). The server refuses once the first question has started.
+ */
+export async function switchTeamAction(
+  code: string,
+  formData: FormData
+): Promise<SwitchTeamActionResult> {
+  const userSession = await auth();
+  if (!userSession?.user?.id) {
+    return { errorKey: "unauthorized" as const };
+  }
+
+  const parsed = switchTeamSchema.safeParse({ teamId: formData.get("teamId") });
+  if (!parsed.success) {
+    return { errorKey: "invalidData" as const };
+  }
+
+  const result = await switchTeam(userSession.user.id, code, parsed.data);
   if ("errorKey" in result) return { errorKey: result.errorKey };
   return { ok: true as const };
 }

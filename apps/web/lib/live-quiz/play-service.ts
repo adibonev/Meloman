@@ -7,7 +7,16 @@
 // session on web, bearer token on mobile), never touch FormData, and never
 // redirect — they return typed results so each caller can respond in its
 // own way (redirect vs JSON).
-import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  eq,
+  exists,
+  inArray,
+  isNull,
+  notExists,
+  sql,
+} from "drizzle-orm";
 import { db } from "@meloman/db";
 import {
   answers,
@@ -26,6 +35,10 @@ import {
   wagerSchema,
 } from "@/lib/live-quiz/wager";
 import { getOverlay } from "@/lib/question-content";
+import {
+  planTeamSwitch,
+  type TeamSwitchErrorKey,
+} from "@/lib/live-quiz/team-switch";
 import { getDownloadUrl } from "@/lib/r2";
 import { blurredImagePath } from "@/lib/live-quiz/blurred-image";
 import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
@@ -301,6 +314,176 @@ export async function transferCaptain(
   });
 
   return { ok: true };
+}
+
+export type SwitchTeamErrorKey = "sessionNotFound" | TeamSwitchErrorKey;
+
+export type SwitchTeamResult =
+  | { errorKey: SwitchTeamErrorKey }
+  | { ok: true; teamId: string };
+
+/**
+ * Move the player to another team of the same session (the "joined the
+ * wrong team" fix). Lobby only: once the first question starts, team
+ * rosters are frozen because answers and points belong to teams. The
+ * membership row moves (device fingerprint and join time kept), a
+ * captain hands the role to the oldest teammate left, and a team left
+ * empty is deleted so it doesn't linger on the TV.
+ */
+export async function switchTeam(
+  userId: string,
+  code: string,
+  input: { teamId: string }
+): Promise<SwitchTeamResult> {
+  const upperCode = code.toUpperCase();
+  const [session] = await db
+    .select({
+      id: gameSessions.id,
+      status: gameSessions.status,
+      maxTeamSize: quizzes.maxTeamSize,
+    })
+    .from(gameSessions)
+    .innerJoin(quizzes, eq(quizzes.id, gameSessions.quizId))
+    .where(eq(gameSessions.joinCode, upperCode))
+    .limit(1);
+  if (!session) return { errorKey: "sessionNotFound" };
+  if (session.status !== "lobby") return { errorKey: "sessionNotJoinable" };
+
+  const sessionTeams = await db
+    .select({ id: teams.id, captainUserId: teams.captainUserId })
+    .from(teams)
+    .where(eq(teams.sessionId, session.id));
+  const memberRows =
+    sessionTeams.length === 0
+      ? []
+      : await db
+          .select({ teamId: teamMembers.teamId, userId: teamMembers.userId })
+          .from(teamMembers)
+          .where(
+            inArray(
+              teamMembers.teamId,
+              sessionTeams.map((t) => t.id)
+            )
+          )
+          .orderBy(asc(teamMembers.joinedAt));
+
+  const myTeamId = memberRows.find((m) => m.userId === userId)?.teamId;
+  const currentTeam = sessionTeams.find((t) => t.id === myTeamId);
+  const targetTeam = sessionTeams.find((t) => t.id === input.teamId);
+  const membersOf = (teamId: string) =>
+    memberRows.filter((m) => m.teamId === teamId).map((m) => m.userId);
+
+  const decision = planTeamSwitch({
+    status: session.status,
+    maxTeamSize: session.maxTeamSize,
+    userId,
+    currentTeam: currentTeam
+      ? { ...currentTeam, memberUserIds: membersOf(currentTeam.id) }
+      : null,
+    targetTeam: targetTeam
+      ? { ...targetTeam, memberCount: membersOf(targetTeam.id).length }
+      : null,
+  });
+  if ("errorKey" in decision) return decision;
+  const { plan } = decision;
+
+  // Every write re-checks "still in the lobby" inside one transaction, so
+  // a host pressing Start at the same moment can't leave a half-moved
+  // roster: either all of it happens before the start, or none of it.
+  const stillInLobby = exists(
+    db
+      .select({ one: sql`1` })
+      .from(gameSessions)
+      .where(
+        and(eq(gameSessions.id, session.id), eq(gameSessions.status, "lobby"))
+      )
+  );
+  const isMemberOf = (teamId: string, memberUserId: string) =>
+    exists(
+      db
+        .select({ one: sql`1` })
+        .from(teamMembers)
+        .where(
+          and(
+            eq(teamMembers.teamId, teamId),
+            eq(teamMembers.userId, memberUserId)
+          )
+        )
+    );
+
+  const move = db
+    .update(teamMembers)
+    .set({ teamId: plan.toTeamId })
+    .where(
+      and(
+        eq(teamMembers.userId, userId),
+        eq(teamMembers.teamId, plan.fromTeamId),
+        stillInLobby
+      )
+    )
+    .returning({ id: teamMembers.id });
+
+  const followUps = [];
+  if (plan.nextFromCaptainUserId) {
+    followUps.push(
+      db
+        .update(teams)
+        .set({ captainUserId: plan.nextFromCaptainUserId })
+        .where(
+          and(
+            eq(teams.id, plan.fromTeamId),
+            eq(teams.captainUserId, userId),
+            isMemberOf(plan.fromTeamId, plan.nextFromCaptainUserId),
+            stillInLobby
+          )
+        )
+    );
+  }
+  if (plan.deleteFromTeam) {
+    followUps.push(
+      db
+        .delete(teams)
+        .where(
+          and(
+            eq(teams.id, plan.fromTeamId),
+            notExists(
+              db
+                .select({ one: sql`1` })
+                .from(teamMembers)
+                .where(eq(teamMembers.teamId, plan.fromTeamId))
+            ),
+            stillInLobby
+          )
+        )
+    );
+  }
+  if (plan.becomeTargetCaptain) {
+    followUps.push(
+      db
+        .update(teams)
+        .set({ captainUserId: userId })
+        .where(
+          and(
+            eq(teams.id, plan.toTeamId),
+            isNull(teams.captainUserId),
+            isMemberOf(plan.toTeamId, userId)
+          )
+        )
+    );
+  }
+
+  const [moved] = await db.batch([move, ...followUps]);
+  if (moved.length === 0) {
+    // The host started the game (or the roster changed) between our read
+    // and the write; nothing was changed.
+    return { errorKey: "sessionNotJoinable" };
+  }
+
+  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.scoresUpdated, {
+    reason: "member-switched",
+  });
+
+  return { ok: true, teamId: plan.toTeamId };
 }
 
 export async function submitTeamAnswer(

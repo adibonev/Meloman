@@ -97,9 +97,13 @@ export function useClipPlayback(
     return () => window.clearTimeout(cutoffId);
   }, [active, clockOffsetMs, endsAtMs, mediaRef, takenOverRef]);
 
-  // Leaving the page (or the question) stops the clip.
+  // Leaving the page (or the question) stops the clip. A remount (React
+  // StrictMode mounts twice in dev) starts it again from 0.
   useEffect(() => {
     const media = mediaRef.current;
-    return () => media?.pause();
+    return () => {
+      media?.pause();
+      startedRef.current = false;
+    };
   }, [mediaRef]);
 }

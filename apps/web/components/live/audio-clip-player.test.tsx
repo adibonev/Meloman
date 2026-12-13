@@ -1,4 +1,4 @@
-import { createElement } from "react";
+import { createElement, StrictMode } from "react";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { AudioClipPlayer } from "./audio-clip-player";
 
@@ -60,6 +60,22 @@ describe("AudioClipPlayer", () => {
 
     expect(loadSpy).toHaveBeenCalled();
     expect(playSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it("starts under StrictMode's mount / unmount / mount too", () => {
+    render(
+      createElement(
+        StrictMode,
+        null,
+        createElement(AudioClipPlayer, props({ active: false, endsAtMs: null }))
+      )
+    );
+
+    // The last call wins: the clip was paused by the simulated unmount,
+    // so it must be played again after it.
+    const lastPlay = Math.max(...playSpy.mock.invocationCallOrder);
+    const lastPause = Math.max(0, ...pauseSpy.mock.invocationCallOrder);
+    expect(lastPlay).toBeGreaterThan(lastPause);
   });
 
   it("does not restart the clip when the answers open", () => {

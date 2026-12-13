@@ -20,6 +20,8 @@ import { resolveQuestionContent } from "@/lib/question-content";
 import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import { questionResultsVisible } from "@/lib/live-quiz/block-reveal";
+import { roundBreakPhaseOf } from "@/lib/live-quiz/answer-review";
+import { rankingWithoutPoints } from "@/lib/live-quiz/round-ranking";
 import { blurredImagePath } from "@/lib/live-quiz/blurred-image";
 import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import { CaptainControls } from "./captain-controls";
@@ -100,6 +102,7 @@ export default async function PlayLobbyPage({
         id: gameSessions.id,
         status: gameSessions.status,
         pausedFromStatus: gameSessions.pausedFromStatus,
+        roundBreakPhase: gameSessions.roundBreakPhase,
         quizTitle: quizzes.title,
         quizTheme: quizzes.theme,
         maxTeamSize: quizzes.maxTeamSize,
@@ -143,7 +146,9 @@ export default async function PlayLobbyPage({
       isActive: teams.isActive,
     })
     .from(teams)
-    .where(eq(teams.sessionId, sessionRow.id));
+    .where(eq(teams.sessionId, sessionRow.id))
+    // Join order: tied teams keep the same order as on the TV ranking.
+    .orderBy(asc(teams.joinedAt));
 
   if (sessionTeams.length === 0) {
     redirect({ href: `/play/${upperCode}`, locale });
@@ -349,7 +354,7 @@ export default async function PlayLobbyPage({
   // inactive. Used to surface badges only after the first elimination
   // event, not in the default "everyone alive" state.
   const cutoffApplied = sessionTeams.some((tm) => !tm.isActive);
-  // Per-round leaderboard for the inter-round slide.
+  // Team totals players may see (the wager cap uses the team's own).
   const playerLeaderboard = blockReveal.maskScores(sessionTeams).map((tm) => ({
     id: tm.id,
     name: tm.name,
@@ -358,6 +363,18 @@ export default async function PlayLobbyPage({
     totalScore: tm.totalScore,
     isActive: tm.isActive,
   }));
+  // Between rounds: the intermission cover, then places without points
+  // (the scores never reach the phone).
+  const roundBreakPhase = roundBreakPhaseOf(sessionRow);
+  const roundBreak = roundBreakPhase
+    ? {
+        phase: roundBreakPhase,
+        ranking:
+          roundBreakPhase === "ranking"
+            ? rankingWithoutPoints(blockReveal.maskScores(sessionTeams))
+            : [],
+      }
+    : null;
 
   // Read first, answer second: the question text and the options reach the
   // phone (even in the page data) only once they are on the TV — the text
@@ -497,7 +514,9 @@ export default async function PlayLobbyPage({
             }
             isEliminated={isEliminated}
             cutoffApplied={cutoffApplied}
-            leaderboard={playerLeaderboard}
+            // No totals in the page data between rounds: only places show.
+            leaderboard={roundBreak ? [] : playerLeaderboard}
+            roundBreak={roundBreak}
             myTeamId={myTeam.id}
             blockMode={blockReveal.mode}
             blockSummary={blockReveal.summary}

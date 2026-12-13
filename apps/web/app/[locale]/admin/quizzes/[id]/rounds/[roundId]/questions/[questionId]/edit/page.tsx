@@ -121,6 +121,7 @@ export default async function EditQuestionPage({
               isWager: q.isWager,
               maxWager: q.maxWager ?? DEFAULT_MAX_WAGER,
             },
+            adminReview: q.adminReview,
           }}
         />
       );

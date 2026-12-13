@@ -36,12 +36,16 @@ type HostActionClientResult = { errorKey: ServerErrorKey } | { ok: true };
 export function HostControls({
   code,
   status,
+  roundBreakPhase = null,
 }: {
   code: string;
   status: SessionStatus;
+  // Step of the round break while status is between_rounds.
+  roundBreakPhase?: "intermission" | "ranking" | null;
 }) {
   const t = useTranslations("HostLobby");
   const tRules = useTranslations("RoundRules");
+  const tb = useTranslations("RoundBreak");
   const router = useRouter();
   const [serverErrorKey, setServerErrorKey] = useState<ServerErrorKey | null>(
     null
@@ -132,7 +136,11 @@ export function HostControls({
             }
             disabled={isPending}
           >
-            {isPending ? t("working") : t("startNextRound")}
+            {isPending
+              ? t("working")
+              : roundBreakPhase === "intermission"
+                ? tb("endIntermission")
+                : t("startNextRound")}
           </Button>
         )}
         {isPausable(status) && (

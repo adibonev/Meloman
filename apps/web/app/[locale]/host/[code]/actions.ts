@@ -20,6 +20,14 @@ import {
   type OpeningStatus,
   type SessionStatus,
 } from "@/lib/live-quiz/question-phase";
+import {
+  isReviewableQuestion,
+  roundBreakNextStep,
+  roundBreakPhaseOf,
+  roundEndStep,
+  type RoundBreakPhase,
+} from "@/lib/live-quiz/answer-review";
+import { publishPendingReviews } from "@/lib/live-quiz/answer-review-service";
 
 type HostActionErrorKey =
   | "unauthorized"
@@ -44,6 +52,7 @@ type HostSessionRow = {
   questionEndsAt: Date | null;
   pausedAt: Date | null;
   pausedFromStatus: SessionStatus | null;
+  roundBreakPhase: RoundBreakPhase | null;
 };
 
 async function loadHostSession(code: string): Promise<
@@ -67,6 +76,7 @@ async function loadHostSession(code: string): Promise<
       questionEndsAt: gameSessions.questionEndsAt,
       pausedAt: gameSessions.pausedAt,
       pausedFromStatus: gameSessions.pausedFromStatus,
+      roundBreakPhase: gameSessions.roundBreakPhase,
     })
     .from(gameSessions)
     .where(eq(gameSessions.joinCode, upperCode))
@@ -90,6 +100,7 @@ async function loadHostSession(code: string): Promise<
       questionEndsAt: row.questionEndsAt ?? null,
       pausedAt: row.pausedAt ?? null,
       pausedFromStatus: row.pausedFromStatus ?? null,
+      roundBreakPhase: row.roundBreakPhase ?? null,
     },
     upperCode,
   };
@@ -131,6 +142,8 @@ async function loadOrderedQuestions(quizId: string) {
     .select({
       id: questions.id,
       questionType: questions.questionType,
+      isWager: questions.isWager,
+      adminReview: questions.adminReview,
       orderIndex: questions.orderIndex,
       parentQuestionId: questions.parentQuestionId,
       subIndex: questions.subIndex,
@@ -424,32 +437,38 @@ export async function nextQuestionAction(
     return { errorKey: "noCurrentQuestion" };
   }
 
+  // End of a round (the last one included). A round with questions the
+  // admin ticked for review opens the intermission slide, where the host
+  // reviews them; otherwise the ranking (without points) comes at once,
+  // or the podium after the last round. continueFromBetweenRoundsAction
+  // takes it from there.
+  const current = ordered[index];
   const next = ordered[index + 1];
-  if (!next) {
-    const finishedAt = new Date();
-    await db
-      .update(gameSessions)
-      .set({ status: "finished", finishedAt })
-      .where(eq(gameSessions.id, session.id));
-
-    await broadcast(quizChannel(upperCode), PUSHER_EVENTS.sessionFinished, {
-      serverNow: finishedAt.valueOf(),
+  if (!next || next.roundId !== current.roundId) {
+    const step = roundEndStep({
+      roundHasReviewable: ordered.some(
+        (q) => q.roundId === current.roundId && isReviewableQuestion(q)
+      ),
+      hasNextQuestion: Boolean(next),
     });
 
-    return { ok: true };
-  }
+    if (step === "finish") {
+      const finishedAt = new Date();
+      await db
+        .update(gameSessions)
+        .set({ status: "finished", finishedAt })
+        .where(eq(gameSessions.id, session.id));
 
-  // Round transition: if the next question lives in a different round, we
-  // pause for the inter-round leaderboard slide instead of starting the
-  // next question immediately. The host clicks "Continue" again to apply
-  // the cutoff and show round N+1's rules slide
-  // (continueFromBetweenRoundsAction), then once more to start its first
-  // question (startRoundAction).
-  const current = ordered[index];
-  if (next.roundId !== current.roundId) {
+      await broadcast(quizChannel(upperCode), PUSHER_EVENTS.sessionFinished, {
+        serverNow: finishedAt.valueOf(),
+      });
+
+      return { ok: true };
+    }
+
     await db
       .update(gameSessions)
-      .set({ status: "between_rounds" })
+      .set({ status: "between_rounds", roundBreakPhase: step })
       .where(eq(gameSessions.id, session.id));
 
     await broadcast(quizChannel(upperCode), PUSHER_EVENTS.scoresUpdated, {
@@ -493,16 +512,39 @@ export async function continueFromBetweenRoundsAction(
 
   const current = ordered[index];
   const next = ordered[index + 1];
-  if (!next) {
-    // No more questions after this round even though we're sitting in
-    // between_rounds — treat as "finish the quiz now". Shouldn't happen
-    // with normal data because the round transition only fires when a
-    // next question exists, but defensive.
+  const phase = roundBreakPhaseOf(session) ?? "ranking";
+  const step = roundBreakNextStep({ phase, hasNextQuestion: Boolean(next) });
+
+  // Leaving the intermission makes the points changed during it visible.
+  // Published after the state change: review writes require the
+  // intermission, so none can land after this and stay hidden.
+  const publishReviews = () =>
+    phase === "intermission"
+      ? publishPendingReviews(session.id)
+      : Promise.resolve();
+
+  if (step === "ranking") {
+    await db
+      .update(gameSessions)
+      .set({ roundBreakPhase: "ranking" })
+      .where(eq(gameSessions.id, session.id));
+    await publishReviews();
+
+    await broadcast(quizChannel(upperCode), PUSHER_EVENTS.scoresUpdated, {
+      reason: "round-ranking",
+    });
+
+    return { ok: true };
+  }
+
+  if (step === "finish" || !next) {
+    // After the last round's intermission: the podium with final points.
     const finishedAt = new Date();
     await db
       .update(gameSessions)
-      .set({ status: "finished", finishedAt })
+      .set({ status: "finished", finishedAt, roundBreakPhase: null })
       .where(eq(gameSessions.id, session.id));
+    await publishReviews();
 
     await broadcast(quizChannel(upperCode), PUSHER_EVENTS.sessionFinished, {
       serverNow: finishedAt.valueOf(),
@@ -522,6 +564,7 @@ export async function continueFromBetweenRoundsAction(
     .update(gameSessions)
     .set({
       status: "round_intro",
+      roundBreakPhase: null,
       questionStartedAt: null,
       questionEndsAt: null,
     })
@@ -727,74 +770,6 @@ export async function overrideAnswerAction(
 
   await broadcast(quizChannel(upperCode), PUSHER_EVENTS.scoresUpdated, {
     reason: "host-override",
-  });
-
-  return { ok: true };
-}
-
-// Manual score correction between rounds. Real trivia nights have
-// disputes the auto-grader can't settle (a half-right open answer the
-// host accepts verbally, a bonus for the table that got the obscure
-// reference). The host adjudicates on the between-rounds leaderboard
-// slide; this writes the denormalized team total directly. Bounded to
-// ±100 so a fat-finger can't wipe the board, and clamped at 0 so a
-// team never shows a negative score.
-const MAX_SCORE_DELTA = 100;
-
-// Dedicated result type so the extra "invalidAmount" key stays local to
-// this action. Widening the shared HostActionErrorKey would force every
-// other host action's consumers (override panel, host controls) to
-// handle a key they can never receive.
-type AdjustScoreResult =
-  | { errorKey: HostActionErrorKey | "invalidAmount" }
-  | { ok: true };
-
-export async function adjustTeamScoreAction(
-  code: string,
-  teamId: string,
-  delta: number
-): Promise<AdjustScoreResult> {
-  const loaded = await loadHostSession(code);
-  if ("errorKey" in loaded) return loaded;
-
-  const { session, upperCode } = loaded;
-
-  // Only between rounds — that's when the host reviews the leaderboard
-  // and settles disputes. Mid-question editing would race the grader;
-  // post-finish editing would rewrite a result players already saw.
-  if (session.status !== "between_rounds") {
-    return { errorKey: "invalidState" };
-  }
-
-  if (
-    !Number.isInteger(delta) ||
-    delta === 0 ||
-    Math.abs(delta) > MAX_SCORE_DELTA
-  ) {
-    return { errorKey: "invalidAmount" };
-  }
-
-  // The team must belong to this session — otherwise a host could move
-  // scores in someone else's quiz by guessing team ids.
-  const [team] = await db
-    .select({ id: teams.id })
-    .from(teams)
-    .where(and(eq(teams.id, teamId), eq(teams.sessionId, session.id)))
-    .limit(1);
-
-  if (!team) {
-    return { errorKey: "notFound" };
-  }
-
-  await db
-    .update(teams)
-    .set({
-      totalScore: sql`GREATEST(0, ${teams.totalScore} + ${delta})`,
-    })
-    .where(eq(teams.id, team.id));
-
-  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.scoresUpdated, {
-    reason: "host-adjust",
   });
 
   return { ok: true };

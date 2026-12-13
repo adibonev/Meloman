@@ -17,7 +17,9 @@ import {
 import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
 import { TvTimer } from "@/components/live/tv-timer";
-import { BetweenRoundsLeaderboard } from "@/components/live/between-rounds-leaderboard";
+import { RoundBreakSlide } from "@/components/live/round-break-slide";
+import { roundBreakPhaseOf } from "@/lib/live-quiz/answer-review";
+import { rankingWithoutPoints } from "@/lib/live-quiz/round-ranking";
 import { BlurredImage } from "@/components/live/blurred-image";
 import { DecadeYearDisplay } from "@/components/live/decade-year-display";
 import { DecadeResults } from "@/components/live/decade-results";
@@ -130,6 +132,7 @@ export default async function HostPresentPage({
       hostId: gameSessions.hostId,
       status: gameSessions.status,
       pausedFromStatus: gameSessions.pausedFromStatus,
+      roundBreakPhase: gameSessions.roundBreakPhase,
       quizTitle: quizzes.title,
       quizTheme: quizzes.theme,
       currentQuestionId: gameSessions.currentQuestionId,
@@ -153,6 +156,7 @@ export default async function HostPresentPage({
   if (!row) notFound();
 
   const isHost = row.hostId === session.user.id;
+  const roundBreakPhase = roundBreakPhaseOf(row);
 
   const sessionTeams = await db
     .select({
@@ -246,6 +250,7 @@ export default async function HostPresentPage({
           isWager: questions.isWager,
           maxWager: questions.maxWager,
           roundType: rounds.roundType,
+          roundTitle: rounds.title,
           guestVideoUrl: rounds.guestVideoUrl,
         })
         .from(questions)
@@ -611,21 +616,16 @@ export default async function HostPresentPage({
           />
         )}
 
-        {row.status === "between_rounds" && (
-          <div className="flex w-full max-w-4xl flex-col items-center gap-8">
-            <div className="space-y-2 text-center">
-              <p className="text-sm uppercase tracking-widest text-muted-foreground">
-                {t("betweenRoundsEyebrow")}
-              </p>
-              <p className="font-heading text-6xl font-black uppercase tracking-widest md:text-7xl">
-                {t("betweenRoundsTitle")}
-              </p>
-              <p className="text-lg text-muted-foreground">
-                {t("betweenRoundsHint")}
-              </p>
-            </div>
-            <BetweenRoundsLeaderboard teams={leaderboardTeams} />
-          </div>
+        {roundBreakPhase && (
+          <RoundBreakSlide
+            phase={roundBreakPhase}
+            ranking={
+              roundBreakPhase === "ranking"
+                ? rankingWithoutPoints(blockReveal.maskScores(sessionTeams))
+                : []
+            }
+            roundTitle={currentQuestion?.roundTitle ?? null}
+          />
         )}
 
         {row.status === "paused" && (

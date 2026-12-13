@@ -28,6 +28,7 @@ import {
   users,
 } from "@meloman/db/schema";
 import { gradeAnswer } from "@/lib/live-quiz/grading";
+import { reviewOpen } from "@/lib/live-quiz/answer-review";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import {
   DEFAULT_MAX_WAGER,
@@ -792,6 +793,7 @@ export async function getPlayState(
       id: gameSessions.id,
       status: gameSessions.status,
       pausedFromStatus: gameSessions.pausedFromStatus,
+      roundBreakPhase: gameSessions.roundBreakPhase,
       currentQuestionId: gameSessions.currentQuestionId,
       questionEndsAt: gameSessions.questionEndsAt,
       quizTheme: quizzes.theme,
@@ -814,10 +816,12 @@ export async function getPlayState(
     locale: "bg",
   });
   const blockResultsHidden = blockReveal.mode === "hidden";
+  // During the round-break intermission the host may re-score answers,
+  // so the last question's result is held back until it ends.
   const revealed =
     !blockResultsHidden &&
     (sessionRow.status === "reveal" ||
-      sessionRow.status === "between_rounds" ||
+      (sessionRow.status === "between_rounds" && !reviewOpen(sessionRow)) ||
       sessionRow.status === "finished");
 
   const sessionTeams = await db

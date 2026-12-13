@@ -13,6 +13,9 @@ import { Label } from "@/components/ui/label";
 import { EmojiDisplay } from "@/components/live/emoji-display";
 import { PreloadedImage } from "@/components/live/question-media";
 import { pickedWager, wagerCap } from "@/lib/live-quiz/wager";
+import { RoundBreakPanel } from "@/components/live/round-break-panel";
+import type { RoundBreakPhase } from "@/lib/live-quiz/answer-review";
+import type { RankingEntry } from "@/lib/live-quiz/round-ranking";
 import type {
   BlockRevealMode,
   BlockSummary as BlockSummaryData,
@@ -236,93 +239,6 @@ function RevealNextHint() {
   );
 }
 
-function BetweenRoundsPanel({
-  cutoffApplied,
-  isEliminated,
-  leaderboard,
-  myTeamId,
-}: {
-  cutoffApplied: boolean;
-  isEliminated: boolean;
-  leaderboard: LeaderboardEntry[];
-  myTeamId: string;
-}) {
-  const t = useTranslations("PlayLobby");
-
-  const ranked = [...leaderboard].sort(
-    (a, b) => b.totalScore - a.totalScore
-  );
-
-  return (
-    <section className="space-y-4 rounded-md border border-border bg-card px-4 py-5">
-      <div className="space-y-1 text-center">
-        <p className="text-xs uppercase tracking-widest text-muted-foreground">
-          {t("betweenRoundsEyebrow")}
-        </p>
-        <p className="font-heading text-xl uppercase tracking-wider">
-          {t("betweenRoundsTitle")}
-        </p>
-      </div>
-
-      {cutoffApplied && (
-        <p
-          className={`rounded-md px-3 py-2 text-center text-sm font-medium ${
-            isEliminated
-              ? "border border-foreground/40 bg-foreground/10"
-              : "border border-amber-400/50 bg-amber-400/10 text-amber-300"
-          }`}
-        >
-          {isEliminated
-            ? t("betweenRoundsEliminated")
-            : t("betweenRoundsAdvancing")}
-        </p>
-      )}
-
-      <ol className="space-y-2">
-        {ranked.map((team, index) => {
-          const isMine = team.id === myTeamId;
-          return (
-            <li
-              key={team.id}
-              className="flex items-center gap-3 rounded-md border bg-background px-3 py-2"
-              style={{
-                borderTopColor: isMine ? team.color : undefined,
-                borderRightColor: isMine ? team.color : undefined,
-                borderBottomColor: isMine ? team.color : undefined,
-                borderLeftColor: team.color,
-                borderLeftWidth: 4,
-                opacity: cutoffApplied && !team.isActive ? 0.45 : 1,
-              }}
-            >
-              <span className="font-heading w-6 text-sm font-black tabular-nums">
-                {index + 1}
-              </span>
-              <span aria-hidden className="text-xl">
-                {team.avatarEmoji}
-              </span>
-              <span className="flex-1 truncate text-sm font-medium">
-                {team.name}
-                {isMine && (
-                  <span className="ml-2 text-xs text-muted-foreground">
-                    ({t("memberYou")})
-                  </span>
-                )}
-              </span>
-              <span className="font-heading text-sm font-black tabular-nums">
-                {team.totalScore}
-              </span>
-            </li>
-          );
-        })}
-      </ol>
-
-      <p className="text-center text-xs text-muted-foreground">
-        {t("betweenRoundsHint")}
-      </p>
-    </section>
-  );
-}
-
 export function QuestionPanel({
   code,
   status,
@@ -333,6 +249,7 @@ export function QuestionPanel({
   isEliminated,
   cutoffApplied,
   leaderboard,
+  roundBreak,
   myTeamId,
   blockMode = "normal",
   blockSummary = null,
@@ -348,6 +265,9 @@ export function QuestionPanel({
   isEliminated: boolean;
   cutoffApplied: boolean;
   leaderboard: LeaderboardEntry[];
+  // Set while the session is between rounds (intermission, then the
+  // ranking without points).
+  roundBreak: { phase: RoundBreakPhase; ranking: RankingEntry[] } | null;
   myTeamId: string;
   // Sub-question of a block: "hidden" until the last part's reveal, which
   // brings `blockSummary`.
@@ -447,13 +367,14 @@ export function QuestionPanel({
     );
   }
 
-  if (status === "between_rounds") {
+  if (status === "between_rounds" && roundBreak) {
     return (
-      <BetweenRoundsPanel
+      <RoundBreakPanel
+        phase={roundBreak.phase}
+        ranking={roundBreak.ranking}
+        myTeamId={myTeamId}
         cutoffApplied={cutoffApplied}
         isEliminated={isEliminated}
-        leaderboard={leaderboard}
-        myTeamId={myTeamId}
       />
     );
   }

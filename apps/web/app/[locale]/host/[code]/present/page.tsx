@@ -16,7 +16,7 @@ import {
 } from "@meloman/db/schema";
 import { auth } from "@/auth";
 import { Link } from "@/i18n/navigation";
-import { TimerCountdown } from "@/components/live/timer-countdown";
+import { TvTimer } from "@/components/live/tv-timer";
 import { BetweenRoundsLeaderboard } from "@/components/live/between-rounds-leaderboard";
 import { BlurredImage } from "@/components/live/blurred-image";
 import { DecadeYearDisplay } from "@/components/live/decade-year-display";
@@ -36,6 +36,7 @@ import { Podium } from "@/components/live/podium";
 import { RevealBanner } from "@/components/live/reveal-banner";
 import { getDownloadUrl } from "@/lib/r2";
 import { getRequestOrigin } from "@/lib/origin";
+import { getTypedJoinAddress } from "@/lib/join-address";
 import { resolveQuestionContent } from "@/lib/question-content";
 import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
@@ -109,7 +110,9 @@ export default async function HostPresentPage({
   if (!session?.user?.id) notFound();
 
   const upper = code.toUpperCase();
-  const joinUrl = `${await getRequestOrigin()}/play/${upper}`;
+  const origin = await getRequestOrigin();
+  const joinUrl = `${origin}/play/${upper}`;
+  const typedJoinAddress = getTypedJoinAddress(origin);
 
   const [row] = await db
     .select({
@@ -485,6 +488,25 @@ export default async function HostPresentPage({
                 <p className="text-sm uppercase tracking-widest text-muted-foreground">
                   {t("scanToJoin")}
                 </p>
+                {/* For phones that can't scan: the address to type and the */}
+                {/* code to enter there, readable from the back of the room. */}
+                <div className="mt-3 flex flex-col items-center gap-1">
+                  <p className="text-sm uppercase tracking-widest text-muted-foreground">
+                    {t("typeToJoin")}
+                  </p>
+                  <p
+                    data-testid="typed-join-address"
+                    className="break-all font-mono text-3xl font-bold md:text-4xl"
+                  >
+                    {typedJoinAddress}
+                  </p>
+                  <p className="text-sm uppercase tracking-widest text-muted-foreground">
+                    {t("typeToJoinCode")}
+                  </p>
+                  <p className="font-heading text-5xl font-black tracking-[0.2em]">
+                    {upper}
+                  </p>
+                </div>
               </div>
             </div>
             <p className="text-lg text-muted-foreground">{t("lobbyHint")}</p>
@@ -677,7 +699,7 @@ export default async function HostPresentPage({
                 })}
               </p>
 
-              <TimerCountdown
+              <TvTimer
                 key={questionEndsAtMs ?? "no-question-timer"}
                 active={row.status === "active"}
                 endedLabel={t("timerEnded")}

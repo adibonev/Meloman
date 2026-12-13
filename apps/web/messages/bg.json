@@ -860,6 +860,11 @@
       "exit": "ESC — назад към lobby"
     },
     "exitFullscreen": "Излез от fullscreen",
+    "fullscreenEnter": "Цял екран",
+    "fullscreenExit": "Изход от цял екран",
+    "fullscreenHint": "F — цял екран",
+    "typeToJoin": "Без камера? Отвори",
+    "typeToJoinCode": "и въведи кода",
     "pausedBadge": "Пауза",
     "pausedHint": "Натисни P или бутона Продължи, за да рестартирате",
     "sponsorsLabel": "Спонсори",

@@ -26,13 +26,13 @@ function scrollToDecade(
   strip: HTMLDivElement | null,
   decade: number,
   smooth: boolean,
-  programmatic: { current: boolean }
+  target: { current: number | null },
 ) {
   const index = DECADES.indexOf(decade);
   if (!strip || index < 0) return;
   const left = index * DECADE_CELL_PX;
   if (Math.abs(strip.scrollLeft - left) < 1) return;
-  programmatic.current = true;
+  target.current = decade;
   // jsdom has no scrollTo; setting scrollLeft works everywhere.
   if (typeof strip.scrollTo === "function") {
     strip.scrollTo({ left, behavior: smooth ? "smooth" : "auto" });
@@ -59,9 +59,12 @@ export function DecadeTimeline({
 }) {
   const stripRef = useRef<HTMLDivElement>(null);
   const settleTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // Scrolls we start ourselves (opening position, following a typed year,
-  // a tap) must not count as the captain picking whatever passes the middle.
-  const programmatic = useRef(false);
+  // Decade of the scroll we started ourselves (opening position, following
+  // a typed year, a tap): when the strip settles there it is not the
+  // captain's pick. A decade, not a yes/no flag: if the browser fires no
+  // scroll event for our scroll, a stale flag would swallow the captain's
+  // next swipe; a stale decade only matches a swipe that ends on it.
+  const ownTarget = useRef<number | null>(null);
   // The settle timer outlives the render that started it, so it reads the
   // latest value and callback from refs instead of a stale closure.
   const onChangeRef = useRef(onChange);
@@ -78,14 +81,19 @@ export function DecadeTimeline({
     const smooth = opened.current;
     opened.current = true;
     if (value === null && smooth) return;
-    scrollToDecade(stripRef.current, value ?? START_DECADE, smooth, programmatic);
+    scrollToDecade(
+      stripRef.current,
+      value ?? START_DECADE,
+      smooth,
+      ownTarget,
+    );
   }, [value]);
 
   useEffect(
     () => () => {
       if (settleTimer.current) clearTimeout(settleTimer.current);
     },
-    []
+    [],
   );
 
   function handleScroll() {
@@ -93,12 +101,10 @@ export function DecadeTimeline({
     settleTimer.current = setTimeout(() => {
       const strip = stripRef.current;
       if (!strip) return;
-      if (programmatic.current) {
-        programmatic.current = false;
-        return;
-      }
-      if (disabled) return;
       const decade = DECADES[decadeIndexAt(strip.scrollLeft)];
+      const ours = ownTarget.current === decade;
+      ownTarget.current = null;
+      if (ours || disabled) return;
       if (decade !== valueRef.current) onChangeRef.current(decade);
     }, SETTLE_MS);
   }
@@ -106,13 +112,13 @@ export function DecadeTimeline({
   // The captain's own touch, wheel or drag always counts as picking, even if
   // it interrupts one of our animations.
   function userTookOver() {
-    programmatic.current = false;
+    ownTarget.current = null;
   }
 
   function pick(decade: number) {
     if (disabled) return;
     onChange(decade);
-    scrollToDecade(stripRef.current, decade, true, programmatic);
+    scrollToDecade(stripRef.current, decade, true, ownTarget);
   }
 
   function step(delta: number) {
@@ -121,59 +127,62 @@ export function DecadeTimeline({
       value ?? DECADES[decadeIndexAt(strip?.scrollLeft ?? 0)] ?? START_DECADE;
     const index = Math.min(
       DECADES.length - 1,
-      Math.max(0, DECADES.indexOf(current) + delta)
+      Math.max(0, DECADES.indexOf(current) + delta),
     );
     pick(DECADES[index]);
   }
 
   return (
-    <div className="relative">
-      {/* Marker of the middle slot: the decade under it is the one picked. */}
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 left-1/2 z-10 -translate-x-1/2 rounded-xl border-2 border-primary/70"
-        style={{ width: DECADE_CELL_PX - 8 }}
-      />
-      <div
-        ref={stripRef}
-        data-testid="decade-strip"
-        onScroll={handleScroll}
-        onTouchStart={userTookOver}
-        onPointerDown={userTookOver}
-        onWheel={userTookOver}
-        className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-        style={{
-          // Half a strip of padding on each side, so the first and the last
-          // decade can still reach the middle slot.
-          paddingInline: `calc(50% - ${DECADE_CELL_PX / 2}px)`,
-          // Without this the snap points ignore the padding above.
-          scrollPaddingInline: `calc(50% - ${DECADE_CELL_PX / 2}px)`,
-        }}
-      >
-        {DECADES.map((decade) => {
-          const picked = value === decade;
-          const style = centuryStyle(decade);
-          return (
-            <button
-              key={decade}
-              type="button"
-              aria-pressed={picked}
-              aria-label={decadeLabel(decade)}
-              disabled={disabled}
-              onClick={() => pick(decade)}
-              className="shrink-0 snap-center px-1"
-              style={{ width: DECADE_CELL_PX }}
-            >
-              <span
-                className={`flex h-14 items-center justify-center rounded-lg border font-heading text-xl font-black tabular-nums transition-[background-color,color,transform] duration-150 ${
-                  picked ? `${style.picked} scale-105` : style.idle
-                } ${disabled ? "opacity-50" : ""}`}
+    <div>
+      {/* Only the strip is relative, so the marker stops above the arrows. */}
+      <div className="relative">
+        {/* Marker of the middle slot: the decade under it is the one picked. */}
+        <div
+          aria-hidden
+          className="pointer-events-none absolute inset-y-0 left-1/2 z-10 -translate-x-1/2 rounded-xl border-2 border-primary/70"
+          style={{ width: DECADE_CELL_PX - 8 }}
+        />
+        <div
+          ref={stripRef}
+          data-testid="decade-strip"
+          onScroll={handleScroll}
+          onTouchStart={userTookOver}
+          onPointerDown={userTookOver}
+          onWheel={userTookOver}
+          className="flex snap-x snap-mandatory overflow-x-auto overscroll-x-contain py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          style={{
+            // Half a strip of padding on each side, so the first and the last
+            // decade can still reach the middle slot.
+            paddingInline: `calc(50% - ${DECADE_CELL_PX / 2}px)`,
+            // Without this the snap points ignore the padding above.
+            scrollPaddingInline: `calc(50% - ${DECADE_CELL_PX / 2}px)`,
+          }}
+        >
+          {DECADES.map((decade) => {
+            const picked = value === decade;
+            const style = centuryStyle(decade);
+            return (
+              <button
+                key={decade}
+                type="button"
+                aria-pressed={picked}
+                aria-label={decadeLabel(decade)}
+                disabled={disabled}
+                onClick={() => pick(decade)}
+                className="shrink-0 snap-center px-1"
+                style={{ width: DECADE_CELL_PX }}
               >
-                {decade}
-              </span>
-            </button>
-          );
-        })}
+                <span
+                  className={`flex h-14 items-center justify-center rounded-lg border font-heading text-xl font-black tabular-nums transition-[background-color,color,transform] duration-150 ${
+                    picked ? `${style.picked} scale-105` : style.idle
+                  } ${disabled ? "opacity-50" : ""}`}
+                >
+                  {decade}
+                </span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       <div className="mt-1 flex justify-between">
         <button

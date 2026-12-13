@@ -68,6 +68,24 @@ describe("DecadeAnswerForm", () => {
     expect(sent(onSubmit)).toEqual({ decade: "1960", year: "1967" });
   });
 
+  it("a swipe still counts after our own scroll fired no scroll event", () => {
+    jest.useFakeTimers();
+    renderForm();
+    const strip = screen.getByTestId("decade-strip");
+    // The tap slides the strip itself; jsdom (like a browser already at
+    // that spot) fires no scroll event for it.
+    fireEvent.click(screen.getByRole("button", { name: "1980-те" }));
+
+    strip.scrollLeft = DECADES.indexOf(1950) * DECADE_CELL_PX;
+    fireEvent.scroll(strip);
+    act(() => jest.advanceTimersByTime(200));
+
+    expect(screen.getByRole("button", { name: "1950-те" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+  });
+
   it("asks before sending without a year, then sends on confirm", () => {
     const onSubmit = renderForm();
     fireEvent.click(screen.getByRole("button", { name: "1980-те" }));

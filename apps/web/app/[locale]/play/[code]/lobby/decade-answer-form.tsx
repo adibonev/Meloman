@@ -138,7 +138,7 @@ export function DecadeAnswerForm({
             <Button
               type="button"
               variant="outline"
-              className="h-11"
+              className="h-auto min-h-11 whitespace-normal py-2 leading-tight"
               onClick={() => {
                 setAskNoYear(false);
                 yearRef.current?.focus();
@@ -148,7 +148,7 @@ export function DecadeAnswerForm({
             </Button>
             <Button
               type="button"
-              className="h-11"
+              className="h-auto min-h-11 whitespace-normal py-2 leading-tight"
               disabled={disabled || isPending}
               autoFocus
               onClick={send}

@@ -614,7 +614,12 @@ export function QuestionPanel({
 
       {showTextInput && (
         <form onSubmit={submitTextAnswer} className="space-y-2">
-          {maxWager !== null && cap !== null && (
+          {/* Only while answering: after the submit the score (and so the
+              cap) moves on, and the result banner shows the stake. */}
+          {maxWager !== null &&
+            cap !== null &&
+            status === "active" &&
+            !hasSubmitted && (
             <WagerPicker
               cap={cap}
               maxWager={maxWager}

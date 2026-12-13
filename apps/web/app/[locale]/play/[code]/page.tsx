@@ -90,6 +90,11 @@ export default async function PlayLandingPage({
           {row.quizTitle}
         </h1>
         <p className="text-sm text-muted-foreground">{t("closedHint")}</p>
+        {row.status !== "finished" && (
+          <p className="text-sm text-muted-foreground">
+            {t("closedRejoinHint")}
+          </p>
+        )}
       </div>
     );
   }

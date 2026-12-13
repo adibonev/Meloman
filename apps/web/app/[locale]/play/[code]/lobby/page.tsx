@@ -25,6 +25,7 @@ import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import { CaptainControls } from "./captain-controls";
 import { LiveLobby } from "./live-lobby";
 import { TeamSwitcher } from "./team-switcher";
+import { liveStamp } from "@/lib/live-quiz/live-stamp";
 import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
 import { QuestionPanel } from "./question-panel";
 
@@ -494,7 +495,11 @@ export default async function PlayLobbyPage({
 
       {/* Subscribes to the quiz channel and refreshes the page when the host
           broadcasts a roster change or session-status event. */}
-      <LiveLobby code={upperCode} sessionStatus={sessionRow.status} />
+      <LiveLobby
+        code={upperCode}
+        sessionStatus={sessionRow.status}
+        stamp={liveStamp(sessionRow)}
+      />
       </div>
     </QuizTheme>
   );

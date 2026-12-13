@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useServerClockOffset } from "@/lib/server-clock";
 
 export function getCountdownRemainingMs(
   endsAtMs: number | null,
@@ -35,7 +36,9 @@ export function TimerCountdown({
   label: string;
   serverNowMs: number;
 }) {
-  const [clockOffsetMs] = useState(() => serverNowMs - Date.now());
+  // Offset from the page render until the server clock is measured.
+  const [renderOffsetMs] = useState(() => serverNowMs - Date.now());
+  const clockOffsetMs = useServerClockOffset(renderOffsetMs);
   const [nowMs, setNowMs] = useState(serverNowMs);
 
   useEffect(() => {

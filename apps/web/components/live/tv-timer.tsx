@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { useServerClockOffset } from "@/lib/server-clock";
 import { installBeepUnlock, playCountdownBeep } from "@/lib/countdown-beep";
 import { getCountdownRemainingMs } from "./timer-countdown";
 
@@ -44,7 +45,9 @@ export function TvTimer({
   label: string;
   serverNowMs: number;
 }) {
-  const [clockOffsetMs] = useState(() => serverNowMs - Date.now());
+  // Render offset until the server clock is measured (lib/server-clock).
+  const [renderOffsetMs] = useState(() => serverNowMs - Date.now());
+  const clockOffsetMs = useServerClockOffset(renderOffsetMs);
   const [nowMs, setNowMs] = useState(serverNowMs);
 
   useEffect(() => {

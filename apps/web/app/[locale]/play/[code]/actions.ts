@@ -218,6 +218,10 @@ export async function submitAnswerAction(
     userSession.user.id,
     code,
     parsed.data,
-    formData.get("wager")
+    formData.get("wager"),
+    // Optional so an older open tab still submits as before.
+    typeof formData.get("questionId") === "string"
+      ? (formData.get("questionId") as string)
+      : null
   );
 }

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { autoRevealDelayMs } from "@/lib/live-quiz/answer-window";
+import { useServerClockOffset } from "@/lib/server-clock";
 import { revealAnswerAction } from "./actions";
 
 export function AutoRevealOnTimeout({
@@ -17,15 +19,17 @@ export function AutoRevealOnTimeout({
 }) {
   const router = useRouter();
   const hasTriggeredRef = useRef(false);
-  const [clockOffsetMs] = useState(() => serverNowMs - Date.now());
+  const [renderOffsetMs] = useState(() => serverNowMs - Date.now());
+  const clockOffsetMs = useServerClockOffset(renderOffsetMs);
   const [, startTransition] = useTransition();
 
   useEffect(() => {
     if (endsAtMs === null) return;
 
     hasTriggeredRef.current = false;
-    const currentServerNowMs = Date.now() + clockOffsetMs;
-    const delayMs = Math.max(0, endsAtMs - currentServerNowMs);
+    // Wait out the answer grace too, so an answer sent just before zero
+    // still lands before the reveal.
+    const delayMs = autoRevealDelayMs(endsAtMs, Date.now() + clockOffsetMs);
 
     const timeoutId = window.setTimeout(() => {
       if (hasTriggeredRef.current) return;

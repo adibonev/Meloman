@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useServerClockOffset } from "@/lib/server-clock";
 import {
   HostMediaControls,
   isPlayInterrupted,
@@ -38,7 +39,9 @@ export function VideoClipPlayer({
 }) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const srcRef = useRef(src);
-  const [clockOffsetMs] = useState(() => serverNowMs - Date.now());
+  // Render offset until the server clock is measured (lib/server-clock).
+  const [renderOffsetMs] = useState(() => serverNowMs - Date.now());
+  const clockOffsetMs = useServerClockOffset(renderOffsetMs);
   const [mutedByBrowser, setMutedByBrowser] = useState(false);
   const mutedByBrowserRef = useRef(false);
 

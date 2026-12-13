@@ -65,6 +65,7 @@ type AnswerErrorKey =
   | "notCaptain"
   | "eliminated"
   | "questionClosed"
+  | "questionChanged"
   | "alreadySubmitted"
   | "unsupportedQuestionType"
   | "invalidWager"
@@ -386,6 +387,7 @@ export function QuestionPanel({
     setErrorKey(null);
     setPendingOptionIndex(optionIndex);
     formData.set("questionType", question.questionType);
+    formData.set("questionId", question.id);
     if (question.maxWager !== null) formData.set("wager", wager);
 
     startTransition(async () => {
@@ -393,6 +395,14 @@ export function QuestionPanel({
       setPendingOptionIndex(null);
       if ("errorKey" in result && result.errorKey) {
         setErrorKey(result.errorKey);
+        // This phone is behind (the question moved on or was revealed):
+        // fetch what the room is on now.
+        if (
+          result.errorKey === "questionChanged" ||
+          result.errorKey === "sessionNotJoinable"
+        ) {
+          router.refresh();
+        }
         return;
       }
       router.refresh();

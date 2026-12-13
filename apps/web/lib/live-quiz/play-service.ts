@@ -44,6 +44,7 @@ import { getDownloadUrl } from "@/lib/r2";
 import { blurredImagePath } from "@/lib/live-quiz/blurred-image";
 import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
+import { isAnswerWindowOpen } from "@/lib/live-quiz/answer-window";
 import {
   TEAM_COLORS,
   TEAM_EMOJIS,
@@ -66,6 +67,7 @@ export type SubmitAnswerErrorKey =
   | "notCaptain"
   | "eliminated"
   | "questionClosed"
+  | "questionChanged"
   | "alreadySubmitted"
   | "unsupportedQuestionType"
   | "invalidWager";
@@ -492,8 +494,15 @@ export async function submitTeamAnswer(
   code: string,
   input: SubmitAnswerInput,
   // Captain's stake on a betting question; missing or "" means 0.
-  rawWager: unknown = undefined
+  rawWager: unknown = undefined,
+  // The question the captain answered, as the phone showed it. A phone that
+  // missed an update can still show an earlier question; without this
+  // check its answer would be stored for the current one, unseen.
+  answeredQuestionId: string | null = null
 ): Promise<SubmitAnswerResult> {
+  // Taken on arrival, before any DB round-trip, so the deadline check
+  // measures when the answer reached us.
+  const nowMs = Date.now();
   const upperCode = code.toUpperCase();
   const [session] = await db
     .select({
@@ -510,6 +519,9 @@ export async function submitTeamAnswer(
   if (!session) {
     return { errorKey: "sessionNotFound" };
   }
+  if (answeredQuestionId && answeredQuestionId !== session.currentQuestionId) {
+    return { errorKey: "questionChanged" };
+  }
   if (session.status !== "active" || !session.currentQuestionId) {
     return { errorKey: "sessionNotJoinable" };
   }
@@ -517,8 +529,7 @@ export async function submitTeamAnswer(
     return { errorKey: "sessionNotJoinable" };
   }
 
-  const nowMs = Date.now();
-  if (nowMs > session.questionEndsAt.valueOf()) {
+  if (!isAnswerWindowOpen(session.questionEndsAt.valueOf(), nowMs)) {
     return { errorKey: "questionClosed" };
   }
 

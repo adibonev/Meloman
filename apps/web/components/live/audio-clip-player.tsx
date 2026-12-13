@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useServerClockOffset } from "@/lib/server-clock";
 import {
   HostMediaControls,
   isPlayInterrupted,
@@ -44,7 +45,9 @@ export function AudioClipPlayer({
 }) {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const signedUrlRef = useRef(signedUrl);
-  const [clockOffsetMs] = useState(() => serverNowMs - Date.now());
+  // Render offset until the server clock is measured (lib/server-clock).
+  const [renderOffsetMs] = useState(() => serverNowMs - Date.now());
+  const clockOffsetMs = useServerClockOffset(renderOffsetMs);
   const [hasError, setHasError] = useState(false);
 
   const startPlayback = useCallback((audio: HTMLMediaElement) => {

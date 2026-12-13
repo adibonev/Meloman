@@ -12,6 +12,7 @@ const STATUS: Record<string, number> = {
   teamNotFound: 404,
   sessionNotJoinable: 409,
   questionClosed: 409,
+  questionChanged: 409,
   alreadySubmitted: 409,
   notCaptain: 403,
   eliminated: 403,
@@ -39,7 +40,20 @@ export async function POST(request: Request, { params }: Params) {
 
   const wager =
     body && typeof body === "object" && "wager" in body ? body.wager : undefined;
-  const result = await submitTeamAnswer(userId, code, parsed.data, wager);
+  // Optional: clients that send the question they showed get a
+  // `questionChanged` error instead of answering a newer question unseen.
+  const questionId =
+    body && typeof body === "object" && "questionId" in body &&
+    typeof body.questionId === "string"
+      ? body.questionId
+      : null;
+  const result = await submitTeamAnswer(
+    userId,
+    code,
+    parsed.data,
+    wager,
+    questionId
+  );
   if ("errorKey" in result) {
     return apiError(
       result.errorKey,

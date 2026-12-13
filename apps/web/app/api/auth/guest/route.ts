@@ -1,11 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { NextResponse } from "next/server";
-import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@meloman/db";
 import { gameSessions, users } from "@meloman/db/schema";
 import { apiError } from "@/lib/api/guard";
+import { guestPassword } from "@/lib/auth/guest-password";
 import { signMobileToken } from "@/lib/api/mobile-token";
 
 const schema = z.object({
@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   }
 
   const email = `anon-${randomUUID()}@meloman.local`;
-  const passwordHash = await bcrypt.hash(randomUUID(), 12);
+  const { passwordHash } = await guestPassword();
 
   const [user] = await db
     .insert(users)

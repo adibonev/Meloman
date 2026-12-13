@@ -1,12 +1,12 @@
 "use server";
 
 import { randomUUID } from "node:crypto";
-import bcrypt from "bcryptjs";
 import { eq } from "drizzle-orm";
 import { getLocale } from "next-intl/server";
 import { db } from "@meloman/db";
 import { gameSessions, users } from "@meloman/db/schema";
 import { auth, signIn } from "@/auth";
+import { guestPassword } from "@/lib/auth/guest-password";
 import { redirect } from "@/i18n/navigation";
 import {
   createTeam,
@@ -126,8 +126,7 @@ export async function joinAsAnonymousAction(code: string, formData: FormData) {
   // single-browser anyway.
   const anonId = randomUUID();
   const email = `anon-${anonId}@meloman.local`;
-  const password = randomUUID();
-  const passwordHash = await bcrypt.hash(password, 12);
+  const { password, passwordHash } = await guestPassword();
 
   await db.insert(users).values({
     email,

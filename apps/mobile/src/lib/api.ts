@@ -213,6 +213,9 @@ export type PlayQuestion = {
 export type PlayState = {
   status:
     | "lobby"
+    // The question is on screen but not answerable yet (web two-step flow).
+    | "listening"
+    | "reading"
     | "active"
     | "reveal"
     | "between_rounds"

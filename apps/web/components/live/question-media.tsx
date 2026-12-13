@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useState } from "react";
+import { useRouter } from "next/navigation";
 import { AudioClipPlayer } from "@/components/live/audio-clip-player";
 import type { MediaControlLabels } from "@/components/live/host-media-controls";
 import { VideoClipPlayer } from "@/components/live/video-clip-player";
@@ -12,7 +13,14 @@ export type QuestionMediaProps = {
   mediaKey: string;
   signedUrl: string;
   questionId: string;
+  // The clip may play: the question is on screen (listening, reading,
+  // active). It starts when the question opens.
+  playable: boolean;
+  // The answers are open and the timer runs (it cuts the clip).
   active: boolean;
+  // Host's TV only, while the question waits for its clip: the clip played
+  // to its end (a server action that shows the question).
+  onClipEnded?: () => Promise<unknown>;
   // Pictures with a blur stay blurred until the reveal.
   reveal: boolean;
   blurPx: number | null;
@@ -32,6 +40,14 @@ export type QuestionMediaProps = {
  */
 export function QuestionMedia(props: QuestionMediaProps) {
   const [src] = useState(() => mediaSrc(props.mediaKey, props.signedUrl));
+  const router = useRouter();
+  const { onClipEnded } = props;
+  // The broadcast refreshes the page too; refreshing here also covers a
+  // dropped websocket.
+  const handleEnded = useCallback(() => {
+    if (!onClipEnded) return;
+    void onClipEnded().then(() => router.refresh());
+  }, [onClipEnded, router]);
 
   if (props.kind === "image") {
     return (
@@ -53,7 +69,9 @@ export function QuestionMedia(props: QuestionMediaProps) {
           {props.listeningLabel}
         </div>
         <AudioClipPlayer
+          playable={props.playable}
           active={props.active}
+          onEnded={onClipEnded ? handleEnded : undefined}
           controls={props.controls}
           endsAtMs={props.endsAtMs}
           questionId={props.questionId}
@@ -66,7 +84,9 @@ export function QuestionMedia(props: QuestionMediaProps) {
 
   return (
     <VideoClipPlayer
+      playable={props.playable}
       active={props.active}
+      onEnded={onClipEnded ? handleEnded : undefined}
       controls={props.controls}
       endsAtMs={props.endsAtMs}
       questionId={props.questionId}

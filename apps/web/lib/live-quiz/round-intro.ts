@@ -11,19 +11,16 @@
 // round of the question after it. Pure helpers here; the DB loader is in
 // round-info.ts.
 
+import {
+  isQuestionOnScreen,
+  type SessionStatus,
+} from "@/lib/live-quiz/question-phase";
+
 export type RoundPlayRow = {
   id: string;
   roundId: string;
 };
 
-type SessionStatus =
-  | "lobby"
-  | "round_intro"
-  | "active"
-  | "reveal"
-  | "between_rounds"
-  | "paused"
-  | "finished";
 
 /**
  * The question that follows `currentQuestionId` in play order: the quiz's
@@ -54,7 +51,7 @@ export function roundIdOnScreen(
   if (status === "round_intro") {
     return questionAfter(ordered, currentQuestionId)?.roundId ?? null;
   }
-  if (status === "active" || status === "reveal" || status === "paused") {
+  if (isQuestionOnScreen(status) || status === "paused") {
     return ordered.find((row) => row.id === currentQuestionId)?.roundId ?? null;
   }
   return null;

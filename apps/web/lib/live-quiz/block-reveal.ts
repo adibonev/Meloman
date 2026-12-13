@@ -15,14 +15,10 @@ export type BlockRevealMode =
   // Last part revealed: show the block summary.
   | "summary";
 
-type SessionStatus =
-  | "lobby"
-  | "round_intro"
-  | "active"
-  | "reveal"
-  | "between_rounds"
-  | "paused"
-  | "finished";
+import {
+  isQuestionOnScreen,
+  type SessionStatus,
+} from "@/lib/live-quiz/question-phase";
 
 /**
  * Decides the mode from the session state and where the current question
@@ -36,8 +32,9 @@ export function blockRevealMode(input: {
   const { status, pausedFromStatus, progress } = input;
   if (!progress) return "normal";
   // After the last part the session moves on (between rounds, finished),
-  // so the block is over by then.
-  if (status !== "active" && status !== "reveal" && status !== "paused") {
+  // so the block is over by then. While a part is on screen (also while
+  // only its question is read) the block is still in play.
+  if (!isQuestionOnScreen(status) && status !== "paused") {
     return "normal";
   }
   const isLast = progress.index >= progress.total;

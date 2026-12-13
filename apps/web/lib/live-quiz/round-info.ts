@@ -1,4 +1,5 @@
 import { asc, eq } from "drizzle-orm";
+import { isQuestionOnScreen } from "@/lib/live-quiz/question-phase";
 import { db } from "@meloman/db";
 import { questions, rounds } from "@meloman/db/schema";
 import { playableQuestionOrder } from "./question-order";
@@ -28,8 +29,7 @@ export async function loadRoundInfo(input: {
   const { quizId, status, currentQuestionId } = input;
   if (
     status !== "round_intro" &&
-    status !== "active" &&
-    status !== "reveal" &&
+    !isQuestionOnScreen(status) &&
     status !== "paused"
   ) {
     return null;

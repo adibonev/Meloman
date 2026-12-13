@@ -29,6 +29,21 @@ describe("blockRevealMode", () => {
     ).toBe("hidden");
   });
 
+  it("hides the block while a part's question is only read or its clip plays", () => {
+    for (const status of ["listening", "reading"] as const) {
+      expect(
+        blockRevealMode({ status, pausedFromStatus: null, progress: part(2) })
+      ).toBe("hidden");
+    }
+    expect(
+      blockRevealMode({
+        status: "paused",
+        pausedFromStatus: "reading",
+        progress: part(4),
+      })
+    ).toBe("hidden");
+  });
+
   it("hides the reveal of a part that is not the last", () => {
     expect(
       blockRevealMode({ status: "reveal", pausedFromStatus: null, progress: part(3) })

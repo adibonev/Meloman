@@ -8,10 +8,12 @@ import {
   useHostMediaControls,
   type MediaControlLabels,
 } from "@/components/live/host-media-controls";
+import { useClipPlayback } from "@/components/live/use-clip-playback";
 
-// Plays a question's video during the answer window, like AudioClipPlayer:
-// from the start when the question opens, cut when the timer ends, paused
-// (last frame kept) at reveal. The source is set once per question, so a
+// Plays a question's video on the TV, like AudioClipPlayer: from the start
+// when the question opens (with the question text, before the answers),
+// on through the answer phase, cut when the timer ends, paused (last frame
+// kept) at reveal. The source is set once per question, so a
 // re-render with a re-signed URL doesn't restart it.
 //
 // If the browser blocks sound, the clip plays muted so the room still sees
@@ -21,15 +23,19 @@ import {
 // clip any number of times, also after the timer or at reveal. A replay
 // the host starts is not cut by the timer and never touches it.
 export function VideoClipPlayer({
+  playable,
   active,
   controls,
   endsAtMs,
+  onEnded,
   questionId,
   serverNowMs,
   src,
   unmuteLabel,
 }: {
+  playable: boolean;
   active: boolean;
+  onEnded?: () => void;
   controls?: MediaControlLabels;
   endsAtMs: number | null;
   questionId: string;
@@ -76,32 +82,15 @@ export function VideoClipPlayer({
     video.load();
   }, [questionId]);
 
-  useEffect(() => {
-    const video = videoRef.current;
-    if (!video) return;
-
-    if (!active || endsAtMs === null) {
-      video.pause();
-      return;
-    }
-    const remainingMs = endsAtMs - (Date.now() + clockOffsetMs);
-    if (remainingMs <= 0) {
-      video.pause();
-      return;
-    }
-
-    takenOverRef.current = false;
-    video.currentTime = 0;
-    startPlayback(video);
-
-    const cutoffId = window.setTimeout(() => {
-      if (!takenOverRef.current) video.pause();
-    }, remainingMs);
-    return () => {
-      window.clearTimeout(cutoffId);
-      video.pause();
-    };
-  }, [active, clockOffsetMs, endsAtMs, questionId, startPlayback, takenOverRef]);
+  useClipPlayback(videoRef, {
+    playable,
+    active,
+    endsAtMs,
+    clockOffsetMs,
+    startPlayback,
+    takenOverRef,
+    onEnded,
+  });
 
   function unmute() {
     const video = videoRef.current;

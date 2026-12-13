@@ -43,7 +43,13 @@ describe("roundIdOnScreen", () => {
   });
 
   it("shows the current question's round while it is played", () => {
-    for (const status of ["active", "reveal", "paused"] as const) {
+    for (const status of [
+      "listening",
+      "reading",
+      "active",
+      "reveal",
+      "paused",
+    ] as const) {
       expect(roundIdOnScreen(status, ORDERED, "r2q2")).toBe("r2");
     }
   });

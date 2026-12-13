@@ -46,6 +46,10 @@ import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
 import { isAnswerWindowOpen } from "@/lib/live-quiz/answer-window";
 import {
+  areAnswersVisible,
+  isQuestionTextVisible,
+} from "@/lib/live-quiz/question-phase";
+import {
   TEAM_COLORS,
   TEAM_EMOJIS,
   type CreateTeamInput,
@@ -917,7 +921,13 @@ export async function getPlayState(
       .limit(1);
 
     if (q) {
-      const options = getStringArray(q.options);
+      // Read first, answer second: no question text while its clip plays,
+      // no options until the host opens the answers.
+      const status = sessionRow.status;
+      const textVisible = isQuestionTextVisible(status);
+      const options = areAnswersVisible(status)
+        ? getStringArray(q.options)
+        : [];
       // Audio is never streamed to phones (CLAUDE.md §4.9 — plays on the
       // venue PA only). Image-reveal shows the TV's photo: blurred on the
       // server until the reveal (see blurred-image.ts), sharp after it.
@@ -942,7 +952,7 @@ export async function getPlayState(
       question = {
         id: q.id,
         questionType: q.questionType,
-        questionText: q.questionText,
+        questionText: textVisible ? q.questionText : "",
         options,
         maxPoints: getMaxPoints(
           q.questionType,

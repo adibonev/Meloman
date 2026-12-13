@@ -1,6 +1,7 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useEffect, useSyncExternalStore } from "react";
+import { installBeepUnlock } from "@/lib/countdown-beep";
 
 function hasUserActivation(): boolean {
   if (typeof navigator === "undefined") return true;
@@ -26,6 +27,11 @@ function subscribe(onChange: () => void) {
 export function SoundUnlock({ label, hint }: { label: string; hint: string }) {
   // Server render: assume unlocked, so nothing flashes before hydration.
   const unlocked = useSyncExternalStore(subscribe, hasUserActivation, () => true);
+  // Lets the first click / key press on this page (e.g. SPACE to start the
+  // quiz) also unlock the Web Audio countdown beep.
+  useEffect(() => {
+    installBeepUnlock();
+  }, []);
 
   if (unlocked) return null;
   // The click itself is the activation; there is nothing else to do.

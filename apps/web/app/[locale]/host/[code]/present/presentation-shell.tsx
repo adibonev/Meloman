@@ -8,6 +8,11 @@ import {
   type LeaderboardTeam,
 } from "@/components/live/leaderboard-overlay";
 import { GuestVideoOverlay } from "@/components/live/guest-video-overlay";
+import { FullscreenButton } from "@/components/live/fullscreen-button";
+import {
+  exitedFullscreenRecently,
+  useFullscreen,
+} from "@/components/live/use-fullscreen";
 import {
   continueFromBetweenRoundsAction,
   nextQuestionAction,
@@ -37,7 +42,8 @@ type ServerErrorKey =
   | "generic";
 
 // Wraps the static presentation body, owns the host-side ergonomics:
-//   - keyboard shortcuts (SPACE for advance, L for leaderboard, ESC to close)
+//   - keyboard shortcuts (SPACE for advance, L for leaderboard, F for
+//     browser fullscreen, ESC to close)
 //   - leaderboard overlay open/close state
 //   - server action dispatch with surfaced error
 //
@@ -75,6 +81,8 @@ export function PresentationShell({
     null
   );
   const [isPending, startTransition] = useTransition();
+  const fullscreen = useFullscreen();
+  const toggleFullscreen = fullscreen.toggle;
 
   const advance = useCallback(() => {
     if (!isHost) return;
@@ -150,8 +158,16 @@ export function PresentationShell({
         setShowLeaderboard((open) => !open);
         return;
       }
+      if (event.key === "f" || event.key === "F") {
+        event.preventDefault();
+        toggleFullscreen();
+        return;
+      }
       if (event.key === "Escape") {
         event.preventDefault();
+        // The browser uses Escape to leave fullscreen; that press must
+        // not also send the host back to the lobby.
+        if (document.fullscreenElement || exitedFullscreenRecently()) return;
         if (showLeaderboard) {
           setShowLeaderboard(false);
           return;
@@ -162,7 +178,7 @@ export function PresentationShell({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [advance, code, router, showLeaderboard, togglePause]);
+  }, [advance, code, router, showLeaderboard, toggleFullscreen, togglePause]);
 
   return (
     <>
@@ -202,6 +218,15 @@ export function PresentationShell({
         )}
         {children}
 
+        {fullscreen.supported && (
+          <FullscreenButton
+            isFullscreen={fullscreen.isFullscreen}
+            onToggle={toggleFullscreen}
+            enterLabel={t("fullscreenEnter")}
+            exitLabel={t("fullscreenExit")}
+          />
+        )}
+
         <footer className="border-t border-border bg-card/40 px-6 py-3">
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs uppercase tracking-widest text-muted-foreground">
             <div className="flex flex-wrap items-center gap-4">
@@ -209,6 +234,7 @@ export function PresentationShell({
               <span>{t("hint.pause")}</span>
               <span>{t("hint.leaderboard")}</span>
               <span>{t("hint.exit")}</span>
+              {fullscreen.supported && <span>{t("fullscreenHint")}</span>}
             </div>
             {sponsors.length > 0 && <SponsorStrip sponsors={sponsors} />}
             <div className="flex items-center gap-3">

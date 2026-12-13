@@ -840,6 +840,11 @@
       "exit": "ESC — back to lobby"
     },
     "exitFullscreen": "Exit fullscreen",
+    "fullscreenEnter": "Fullscreen",
+    "fullscreenExit": "Exit fullscreen",
+    "fullscreenHint": "F — fullscreen",
+    "typeToJoin": "No camera? Open",
+    "typeToJoinCode": "and enter the code",
     "pausedBadge": "Paused",
     "pausedHint": "Press P or click Resume to continue",
     "sponsorsLabel": "Sponsors",

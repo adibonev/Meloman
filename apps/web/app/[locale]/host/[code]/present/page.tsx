@@ -20,6 +20,8 @@ import { TimerCountdown } from "@/components/live/timer-countdown";
 import { BetweenRoundsLeaderboard } from "@/components/live/between-rounds-leaderboard";
 import { BlurredImage } from "@/components/live/blurred-image";
 import { DecadeYearDisplay } from "@/components/live/decade-year-display";
+import { DecadeResults } from "@/components/live/decade-results";
+import { decadeResultRows } from "@/lib/live-quiz/decade-results";
 import { EmojiDisplay } from "@/components/live/emoji-display";
 import { MediaPreloader } from "@/components/live/media-preloader";
 import {
@@ -308,6 +310,40 @@ export default async function HostPresentPage({
             )
           )
           .orderBy(asc(teams.joinedAt))
+      : [];
+
+  // Decade question at reveal: every team's guess and its decade/year
+  // split, so a right decade with a wrong year shows where its point came
+  // from (a betting question shows its stakes instead).
+  const decadeCorrectYear =
+    currentQuestion?.questionType === "decade" &&
+    !currentQuestion.isWager &&
+    showReveal
+      ? getNumber(currentQuestion.correctAnswer)
+      : null;
+  const decadeResults =
+    currentQuestion && decadeCorrectYear !== null
+      ? decadeResultRows(
+          decadeCorrectYear,
+          await db
+            .select({
+              teamId: teams.id,
+              name: teams.name,
+              color: teams.color,
+              avatarEmoji: teams.avatarEmoji,
+              submittedAnswer: answers.submittedAnswer,
+              pointsAwarded: answers.pointsAwarded,
+            })
+            .from(answers)
+            .innerJoin(teams, eq(teams.id, answers.teamId))
+            .where(
+              and(
+                eq(answers.questionId, currentQuestion.id),
+                eq(teams.sessionId, row.sessionId)
+              )
+            )
+            .orderBy(asc(teams.joinedAt))
+        )
       : [];
 
   const assignedSponsorRows = await db
@@ -786,6 +822,12 @@ export default async function HostPresentPage({
                   ))}
                 </ul>
               )}
+
+              <DecadeResults
+                rows={decadeResults}
+                decadeLabel={t("decadeCardLabel")}
+                yearLabel={t("exactYearCardLabel")}
+              />
 
               {isHost && row.status === "active" && (
                 <AutoRevealOnTimeout

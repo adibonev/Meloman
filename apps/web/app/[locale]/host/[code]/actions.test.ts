@@ -33,7 +33,7 @@ import {
   resumeSessionAction,
   revealAnswerAction,
   showQuestionAction,
-  startQuizAction,
+  startRoundAction,
 } from "./actions";
 import {
   resetFakeDb,
@@ -87,12 +87,14 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-describe("startQuizAction", () => {
-  it("opens the first question with only the question: no timer yet", async () => {
-    selectResults.push([session({ status: "lobby", currentQuestionId: null })]);
+describe("startRoundAction", () => {
+  it("opens the round's first question with only the question: no timer yet", async () => {
+    selectResults.push([
+      session({ status: "round_intro", currentQuestionId: null }),
+    ]);
     selectResults.push([question()]);
 
-    await expect(startQuizAction("abc123")).resolves.toEqual({ ok: true });
+    await expect(startRoundAction("abc123")).resolves.toEqual({ ok: true });
 
     expect(updates[0]).toMatchObject({
       status: "reading",
@@ -108,12 +110,14 @@ describe("startQuizAction", () => {
   });
 
   it("opens an audio question with its clip first", async () => {
-    selectResults.push([session({ status: "lobby", currentQuestionId: null })]);
+    selectResults.push([
+      session({ status: "round_intro", currentQuestionId: null }),
+    ]);
     selectResults.push([
       question({ mediaUrl: "q/clip.mp3", mediaType: "audio" }),
     ]);
 
-    await startQuizAction("abc123");
+    await startRoundAction("abc123");
 
     expect(updates[0]).toMatchObject({ status: "listening" });
   });

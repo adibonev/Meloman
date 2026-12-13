@@ -166,8 +166,7 @@ async function loadOrderedQuestions(quizId: string) {
 async function openQuestion(
   sessionId: string,
   upperCode: string,
-  question: { id: string; opening: OpeningStatus },
-  extra: { startedAt?: Date } = {}
+  question: { id: string; opening: OpeningStatus }
 ) {
   await db
     .update(gameSessions)
@@ -176,7 +175,6 @@ async function openQuestion(
       currentQuestionId: question.id,
       questionStartedAt: null,
       questionEndsAt: null,
-      ...extra,
     })
     .where(eq(gameSessions.id, sessionId));
 

@@ -13,6 +13,7 @@ import { auth } from "@/auth";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
 import { wagerPoints } from "@/lib/live-quiz/wager";
 import { playableQuestionOrder } from "@/lib/live-quiz/question-order";
+import { questionAfter } from "@/lib/live-quiz/round-intro";
 
 type HostActionErrorKey =
   | "unauthorized"
@@ -29,6 +30,7 @@ type HostActionResult = { errorKey: HostActionErrorKey } | { ok: true };
 
 type SessionStatus =
   | "lobby"
+  | "round_intro"
   | "active"
   | "reveal"
   | "between_rounds"
@@ -149,6 +151,9 @@ async function loadOrderedQuestions(quizId: string) {
   return playableQuestionOrder(rows);
 }
 
+// Lobby → rules slide of round 1 (status round_intro). The first question
+// starts with startRoundAction, so nothing about it is sent yet and
+// current_question_id stays null (see lib/live-quiz/round-intro.ts).
 export async function startQuizAction(code: string): Promise<HostActionResult> {
   const loaded = await loadHostSession(code);
   if ("errorKey" in loaded) return loaded;
@@ -164,27 +169,74 @@ export async function startQuizAction(code: string): Promise<HostActionResult> {
     return { errorKey: "noQuestions" };
   }
 
-  const first = ordered[0];
+  const startedAt = new Date();
+  await db
+    .update(gameSessions)
+    .set({
+      status: "round_intro",
+      currentQuestionId: null,
+      questionStartedAt: null,
+      questionEndsAt: null,
+      startedAt,
+    })
+    .where(eq(gameSessions.id, session.id));
+
+  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.scoresUpdated, {
+    reason: "round-intro",
+  });
+
+  return { ok: true };
+}
+
+// Rules slide → the round's first question, with its timer.
+export async function startRoundAction(code: string): Promise<HostActionResult> {
+  const loaded = await loadHostSession(code);
+  if ("errorKey" in loaded) return loaded;
+
+  const { session, upperCode } = loaded;
+
+  if (session.status !== "round_intro") {
+    return { errorKey: "invalidState" };
+  }
+
+  const ordered = await loadOrderedQuestions(session.quizId);
+  if (ordered.length === 0) {
+    return { errorKey: "noQuestions" };
+  }
+
+  const next = questionAfter(ordered, session.currentQuestionId);
+  if (!next) {
+    // Nothing left to play (questions deleted mid-quiz): end the quiz
+    // rather than leave the room on a slide with no way forward.
+    const finishedAt = new Date();
+    await db
+      .update(gameSessions)
+      .set({ status: "finished", finishedAt })
+      .where(eq(gameSessions.id, session.id));
+
+    await broadcast(quizChannel(upperCode), PUSHER_EVENTS.sessionFinished, {
+      serverNow: finishedAt.valueOf(),
+    });
+
+    return { ok: true };
+  }
 
   const nowMs = Date.now();
   const startedAt = new Date(nowMs);
-  const endsAt = new Date(
-    nowMs + Math.max(1, first.timeLimitSeconds) * 1000
-  );
+  const endsAt = new Date(nowMs + Math.max(1, next.timeLimitSeconds) * 1000);
 
   await db
     .update(gameSessions)
     .set({
       status: "active",
-      currentQuestionId: first.id,
+      currentQuestionId: next.id,
       questionStartedAt: startedAt,
       questionEndsAt: endsAt,
-      startedAt,
     })
     .where(eq(gameSessions.id, session.id));
 
   await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
-    questionId: first.id,
+    questionId: next.id,
     startedAt: startedAt.valueOf(),
     endsAt: endsAt.valueOf(),
     serverNow: nowMs,
@@ -266,8 +318,9 @@ export async function nextQuestionAction(
   // Round transition: if the next question lives in a different round, we
   // pause for the inter-round leaderboard slide instead of starting the
   // next question immediately. The host clicks "Continue" again to apply
-  // the cutoff and start round N+1. continueFromBetweenRoundsAction
-  // handles that second click.
+  // the cutoff and show round N+1's rules slide
+  // (continueFromBetweenRoundsAction), then once more to start its first
+  // question (startRoundAction).
   const current = ordered[index];
   if (next.roundId !== current.roundId) {
     await db
@@ -358,25 +411,19 @@ export async function continueFromBetweenRoundsAction(
   // this round, top N continue").
   await applyRoundCutoff(session.id, current.advancementTopN);
 
-  const nowMs = Date.now();
-  const startedAt = new Date(nowMs);
-  const endsAt = new Date(nowMs + Math.max(1, next.timeLimitSeconds) * 1000);
-
+  // Then the next round's rules slide; startRoundAction starts its first
+  // question. current_question_id stays on the last played question.
   await db
     .update(gameSessions)
     .set({
-      status: "active",
-      currentQuestionId: next.id,
-      questionStartedAt: startedAt,
-      questionEndsAt: endsAt,
+      status: "round_intro",
+      questionStartedAt: null,
+      questionEndsAt: null,
     })
     .where(eq(gameSessions.id, session.id));
 
-  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
-    questionId: next.id,
-    startedAt: startedAt.valueOf(),
-    endsAt: endsAt.valueOf(),
-    serverNow: nowMs,
+  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.scoresUpdated, {
+    reason: "round-intro",
   });
 
   return { ok: true };

@@ -11,10 +11,12 @@ import {
   resumeSessionAction,
   revealAnswerAction,
   startQuizAction,
+  startRoundAction,
 } from "./actions";
 
 type SessionStatus =
   | "lobby"
+  | "round_intro"
   | "active"
   | "reveal"
   | "between_rounds"
@@ -42,6 +44,7 @@ export function HostControls({
   status: SessionStatus;
 }) {
   const t = useTranslations("HostLobby");
+  const tRules = useTranslations("RoundRules");
   const router = useRouter();
   const [serverErrorKey, setServerErrorKey] = useState<ServerErrorKey | null>(
     null
@@ -77,6 +80,15 @@ export function HostControls({
             disabled={isPending}
           >
             {isPending ? t("working") : t("startQuiz")}
+          </Button>
+        )}
+        {status === "round_intro" && (
+          <Button
+            type="button"
+            onClick={() => runAction(() => startRoundAction(code))}
+            disabled={isPending}
+          >
+            {isPending ? t("working") : tRules("startRound")}
           </Button>
         )}
         {status === "active" && (

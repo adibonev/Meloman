@@ -5,6 +5,7 @@ import {
   addMcQuestion,
   openQuestionForm,
   publishQuiz,
+  startFirstRound,
   uniqueTitle,
 } from "./_helpers";
 
@@ -72,9 +73,7 @@ test.describe("live game depth", () => {
       ).toBeVisible({ timeout: 15_000 });
 
       // Host starts → both see the question.
-      await host
-        .getByRole("button", { name: "Start", exact: true })
-        .click();
+      await startFirstRound(host);
       await expect(
         captain.getByText("Pick the loser")
       ).toBeVisible({ timeout: 20_000 });
@@ -161,9 +160,7 @@ test.describe("live game depth", () => {
       await captain.getByRole("button", { name: "Create team" }).click();
       await expect(captain).toHaveURL(new RegExp(`/play/${code}/lobby`));
 
-      await host
-        .getByRole("button", { name: "Start", exact: true })
-        .click();
+      await startFirstRound(host);
       await expect(
         captain.getByText("Who recorded Bohemian Rhapsody?")
       ).toBeVisible({ timeout: 20_000 });

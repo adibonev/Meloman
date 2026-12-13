@@ -20,10 +20,12 @@ import {
   resumeSessionAction,
   revealAnswerAction,
   startQuizAction,
+  startRoundAction,
 } from "../actions";
 
 type SessionStatus =
   | "lobby"
+  | "round_intro"
   | "active"
   | "reveal"
   | "between_rounds"
@@ -88,17 +90,20 @@ export function PresentationShell({
     if (!isHost) return;
 
     // SPACE drives the whole flow:
-    //   lobby           → start quiz
+    //   lobby           → start quiz (round 1's rules slide)
+    //   round_intro     → start the round's first question
     //   active          → reveal answer
     //   reveal          → next question (or open between-rounds slide)
-    //   between_rounds  → continue into next round (apply cutoff)
+    //   between_rounds  → apply cutoff, next round's rules slide
     // paused / finished have their own UX paths.
     let action:
       | typeof startQuizAction
+      | typeof startRoundAction
       | typeof revealAnswerAction
       | typeof nextQuestionAction
       | typeof continueFromBetweenRoundsAction;
     if (status === "lobby") action = startQuizAction;
+    else if (status === "round_intro") action = startRoundAction;
     else if (status === "active") action = revealAnswerAction;
     else if (status === "reveal") action = nextQuestionAction;
     else if (status === "between_rounds") action = continueFromBetweenRoundsAction;

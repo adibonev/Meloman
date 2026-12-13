@@ -19,14 +19,29 @@ export const GUEST_VIDEO_ACCEPTED_MIME_TYPES = ["video/mp4"] as const;
 // ~4.5 MB Vercel request cap; see lib/media-upload.ts.
 export const GUEST_VIDEO_MAX_SIZE_BYTES = MEDIA_UPLOAD_KINDS.guestVideo.maxBytes;
 
+// Round rules (stored as intro_slide_text): shown on the TV and every phone
+// before the round's first question. Plain text, rendered as text (never as
+// HTML); line breaks are kept. 500 characters still fits a TV slide at a
+// size the back of the room can read.
+export const ROUND_RULES_MAX_LENGTH = 500;
+
+// Windows line endings become \n, and blank space around the text goes,
+// so an empty-looking field saves as "no rules".
+export function normalizeRoundRules(value: string): string | undefined {
+  const text = value.replace(/\r\n?/g, "\n").trim();
+  return text === "" ? undefined : text;
+}
+
 export const createRoundSchema = z.object({
   title: z.string().min(2, "titleMin").max(200, "titleMax"),
   roundType: z.enum(ROUND_TYPES),
   introSlideText: z
     .string()
-    .max(500, "descriptionMax")
+    .max(ROUND_RULES_MAX_LENGTH, "descriptionMax")
     .optional()
-    .or(z.literal("").transform(() => undefined)),
+    .transform((value) =>
+      value === undefined ? undefined : normalizeRoundRules(value)
+    ),
   advancementTopN: z.coerce
     .number()
     .int()

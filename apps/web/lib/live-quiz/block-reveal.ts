@@ -17,6 +17,7 @@ export type BlockRevealMode =
 
 type SessionStatus =
   | "lobby"
+  | "round_intro"
   | "active"
   | "reveal"
   | "between_rounds"

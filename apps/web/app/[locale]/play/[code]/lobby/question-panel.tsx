@@ -17,8 +17,10 @@ import type {
   BlockRevealMode,
   BlockSummary as BlockSummaryData,
 } from "@/lib/live-quiz/block-reveal";
+import type { SessionStatus } from "@/lib/live-quiz/question-phase";
 import { submitAnswerAction } from "../actions";
 import { DecadeAnswerForm } from "./decade-answer-form";
+import { ReadingPanel } from "./reading-panel";
 import { WagerPicker } from "./wager-picker";
 
 type QuestionType =
@@ -338,13 +340,7 @@ export function QuestionPanel({
   serverNowMs,
 }: {
   code: string;
-  status:
-    | "lobby"
-    | "active"
-    | "reveal"
-    | "between_rounds"
-    | "paused"
-    | "finished";
+  status: SessionStatus;
   question: LobbyQuestion | null;
   isCaptain: boolean;
   hasSubmitted: boolean;
@@ -486,6 +482,12 @@ export function QuestionPanel({
         )}
       </section>
     );
+  }
+
+  // Before the answers open: only the question (or, while its clip plays,
+  // not even that).
+  if (status === "listening" || status === "reading") {
+    return <ReadingPanel phase={status} question={question} />;
   }
 
   // Reveal-time team result banner — shows correct/wrong + points earned

@@ -55,6 +55,8 @@ test.describe("live game loop", () => {
 
       // --- Host starts → player gets the question ---
       await host.getByRole("button", { name: "Start", exact: true }).click();
+      // Question first, answers on the second press.
+      await host.getByRole("button", { name: "Show answers" }).click();
       await expect(
         player.getByText("Pick the right one")
       ).toBeVisible({ timeout: 20_000 });

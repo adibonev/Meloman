@@ -28,6 +28,10 @@ import { TeamSwitcher } from "./team-switcher";
 import { liveStamp } from "@/lib/live-quiz/live-stamp";
 import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
 import { QuestionPanel } from "./question-panel";
+import {
+  areAnswersVisible,
+  isQuestionTextVisible,
+} from "@/lib/live-quiz/question-phase";
 
 function getStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -352,6 +356,12 @@ export default async function PlayLobbyPage({
     isActive: tm.isActive,
   }));
 
+  // Read first, answer second: the question text and the options reach the
+  // phone (even in the page data) only once they are on the TV — the text
+  // after the clip (`listening`), the options at the host's second press.
+  const textVisible = isQuestionTextVisible(sessionRow.status);
+  const answersVisible = areAnswersVisible(sessionRow.status);
+
   // A block is never the current question (the engine skips it), but the
   // type allows it, so narrow it out here.
   const questionForPanel =
@@ -359,8 +369,10 @@ export default async function PlayLobbyPage({
     ? {
         id: currentQuestion.id,
         questionType: currentQuestion.questionType,
-        questionText: resolved?.questionText ?? currentQuestion.questionText,
-        options,
+        questionText: textVisible
+          ? (resolved?.questionText ?? currentQuestion.questionText)
+          : "",
+        options: answersVisible ? options : [],
         maxPoints: getMaxPoints(
           currentQuestion.questionType,
           currentQuestion.pointsBase,
@@ -387,7 +399,7 @@ export default async function PlayLobbyPage({
           ? (currentQuestion.mediaAttribution ?? null)
           : null,
         questionImage,
-        optionImages: extras?.optionImages ?? [],
+        optionImages: answersVisible ? (extras?.optionImages ?? []) : [],
         blockText: extras?.blockText ?? null,
         progress: extras?.progress ?? null,
         maxWager: currentQuestion.isWager

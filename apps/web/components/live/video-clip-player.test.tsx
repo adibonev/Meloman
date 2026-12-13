@@ -10,6 +10,7 @@ const labels = { replay: "Replay (R)", play: "Play", pause: "Pause" };
 
 function props(overrides: Partial<Parameters<typeof VideoClipPlayer>[0]> = {}) {
   return {
+    playable: true,
     active: true,
     controls: labels,
     endsAtMs: 4_000,
@@ -49,6 +50,19 @@ describe("VideoClipPlayer host controls", () => {
     return document.querySelector("video") as HTMLVideoElement;
   }
 
+  it("plays with the question before the answers open, and doesn't restart when they do", () => {
+    const { rerender } = render(
+      createElement(
+        VideoClipPlayer,
+        props({ active: false, endsAtMs: null })
+      )
+    );
+    expect(playSpy).toHaveBeenCalledTimes(1);
+
+    rerender(createElement(VideoClipPlayer, props()));
+    expect(playSpy).toHaveBeenCalledTimes(1);
+  });
+
   it("still cuts the auto-played clip when the timer ends", () => {
     render(createElement(VideoClipPlayer, props()));
     expect(playSpy).toHaveBeenCalledTimes(1);
@@ -76,7 +90,7 @@ describe("VideoClipPlayer host controls", () => {
   });
 
   it("replays at reveal any number of times with the button", () => {
-    render(createElement(VideoClipPlayer, props({ active: false })));
+    render(createElement(VideoClipPlayer, props({ playable: false, active: false })));
     expect(playSpy).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole("button", { name: /Replay/ }));
@@ -87,7 +101,7 @@ describe("VideoClipPlayer host controls", () => {
   });
 
   it("toggles play and pause", () => {
-    render(createElement(VideoClipPlayer, props({ active: false })));
+    render(createElement(VideoClipPlayer, props({ playable: false, active: false })));
     const v = video();
 
     fireEvent.click(screen.getByRole("button", { name: /Play/ }));

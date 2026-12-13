@@ -13,6 +13,12 @@ import { auth } from "@/auth";
 import { broadcast, PUSHER_EVENTS, quizChannel } from "@/lib/pusher-server";
 import { wagerPoints } from "@/lib/live-quiz/wager";
 import { playableQuestionOrder } from "@/lib/live-quiz/question-order";
+import {
+  isPausable,
+  openingStatus,
+  type OpeningStatus,
+  type SessionStatus,
+} from "@/lib/live-quiz/question-phase";
 
 type HostActionErrorKey =
   | "unauthorized"
@@ -26,14 +32,6 @@ type HostActionErrorKey =
   | "generic";
 
 type HostActionResult = { errorKey: HostActionErrorKey } | { ok: true };
-
-type SessionStatus =
-  | "lobby"
-  | "active"
-  | "reveal"
-  | "between_rounds"
-  | "paused"
-  | "finished";
 
 type HostSessionRow = {
   id: string;
@@ -136,6 +134,8 @@ async function loadOrderedQuestions(quizId: string) {
       parentQuestionId: questions.parentQuestionId,
       subIndex: questions.subIndex,
       timeLimitSeconds: questions.timeLimitSeconds,
+      mediaUrl: questions.mediaUrl,
+      mediaType: questions.mediaType,
       roundId: questions.roundId,
       roundOrderIndex: rounds.orderIndex,
       roundType: rounds.roundType,
@@ -145,8 +145,45 @@ async function loadOrderedQuestions(quizId: string) {
     .innerJoin(rounds, eq(rounds.id, questions.roundId))
     .where(eq(rounds.quizId, quizId))
     .orderBy(asc(rounds.orderIndex), asc(questions.orderIndex));
+  // Each question opens in `listening` when the TV plays an audio clip for
+  // it (its own or its block's), else straight in `reading`.
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  const withOpening = rows.map((row) => ({
+    ...row,
+    opening: openingStatus(
+      row,
+      row.parentQuestionId ? (byId.get(row.parentQuestionId) ?? null) : null
+    ),
+  }));
   // Block questions are skipped; their sub-questions play in their place.
-  return playableQuestionOrder(rows);
+  return playableQuestionOrder(withOpening);
+}
+
+// Puts a question on screen in its opening phase: only the question (or
+// first its audio clip), no answers and no timer yet. The timer starts in
+// openAnswersAction, on the host's next press.
+async function openQuestion(
+  sessionId: string,
+  upperCode: string,
+  question: { id: string; opening: OpeningStatus },
+  extra: { startedAt?: Date } = {}
+) {
+  await db
+    .update(gameSessions)
+    .set({
+      status: question.opening,
+      currentQuestionId: question.id,
+      questionStartedAt: null,
+      questionEndsAt: null,
+      ...extra,
+    })
+    .where(eq(gameSessions.id, sessionId));
+
+  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
+    questionId: question.id,
+    phase: question.opening,
+    serverNow: Date.now(),
+  });
 }
 
 export async function startQuizAction(code: string): Promise<HostActionResult> {
@@ -164,27 +201,112 @@ export async function startQuizAction(code: string): Promise<HostActionResult> {
     return { errorKey: "noQuestions" };
   }
 
-  const first = ordered[0];
+  await openQuestion(session.id, upperCode, ordered[0], {
+    startedAt: new Date(),
+  });
+
+  return { ok: true };
+}
+
+// Clip finished on the TV (or the host skipped it): listening → reading,
+// the question text appears. `questionId` guards against a late "ended"
+// from the previous question's clip. Calling it again once the question is
+// already in `reading` is a harmless no-op, so a replay of the clip later
+// never hides or re-shows anything.
+export async function showQuestionAction(
+  code: string,
+  questionId?: string
+): Promise<HostActionResult> {
+  const loaded = await loadHostSession(code);
+  if ("errorKey" in loaded) return loaded;
+
+  const { session, upperCode } = loaded;
+
+  if (!session.currentQuestionId) {
+    return { errorKey: "noCurrentQuestion" };
+  }
+  if (questionId && questionId !== session.currentQuestionId) {
+    return { errorKey: "invalidState" };
+  }
+  if (session.status === "reading") return { ok: true };
+  if (session.status !== "listening") {
+    return { errorKey: "invalidState" };
+  }
+
+  // Conditional on the status so two callers (clip end + the host's
+  // press) can't both move it on.
+  const moved = await db
+    .update(gameSessions)
+    .set({ status: "reading" })
+    .where(
+      and(
+        eq(gameSessions.id, session.id),
+        eq(gameSessions.status, "listening")
+      )
+    )
+    .returning({ id: gameSessions.id });
+  if (moved.length === 0) return { ok: true };
+
+  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
+    questionId: session.currentQuestionId,
+    phase: "reading",
+    serverNow: Date.now(),
+  });
+
+  return { ok: true };
+}
+
+// The host's second press: reading → active. The options / answer field
+// appear and the answer timer starts now, so the time spent reading the
+// question is not taken from the answer time.
+export async function openAnswersAction(
+  code: string
+): Promise<HostActionResult> {
+  const loaded = await loadHostSession(code);
+  if ("errorKey" in loaded) return loaded;
+
+  const { session, upperCode } = loaded;
+
+  if (session.status !== "reading") {
+    return { errorKey: "invalidState" };
+  }
+  if (!session.currentQuestionId) {
+    return { errorKey: "noCurrentQuestion" };
+  }
+
+  const [question] = await db
+    .select({ timeLimitSeconds: questions.timeLimitSeconds })
+    .from(questions)
+    .where(eq(questions.id, session.currentQuestionId))
+    .limit(1);
+  if (!question) {
+    return { errorKey: "noCurrentQuestion" };
+  }
 
   const nowMs = Date.now();
   const startedAt = new Date(nowMs);
   const endsAt = new Date(
-    nowMs + Math.max(1, first.timeLimitSeconds) * 1000
+    nowMs + Math.max(1, question.timeLimitSeconds) * 1000
   );
 
-  await db
+  const moved = await db
     .update(gameSessions)
     .set({
       status: "active",
-      currentQuestionId: first.id,
       questionStartedAt: startedAt,
       questionEndsAt: endsAt,
-      startedAt,
     })
-    .where(eq(gameSessions.id, session.id));
+    .where(
+      and(eq(gameSessions.id, session.id), eq(gameSessions.status, "reading"))
+    )
+    .returning({ id: gameSessions.id });
+  if (moved.length === 0) {
+    return { errorKey: "invalidState" };
+  }
 
   await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
-    questionId: first.id,
+    questionId: session.currentQuestionId,
+    phase: "active",
     startedAt: startedAt.valueOf(),
     endsAt: endsAt.valueOf(),
     serverNow: nowMs,
@@ -282,26 +404,7 @@ export async function nextQuestionAction(
     return { ok: true };
   }
 
-  const nowMs = Date.now();
-  const startedAt = new Date(nowMs);
-  const endsAt = new Date(nowMs + Math.max(1, next.timeLimitSeconds) * 1000);
-
-  await db
-    .update(gameSessions)
-    .set({
-      status: "active",
-      currentQuestionId: next.id,
-      questionStartedAt: startedAt,
-      questionEndsAt: endsAt,
-    })
-    .where(eq(gameSessions.id, session.id));
-
-  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
-    questionId: next.id,
-    startedAt: startedAt.valueOf(),
-    endsAt: endsAt.valueOf(),
-    serverNow: nowMs,
-  });
+  await openQuestion(session.id, upperCode, next);
 
   return { ok: true };
 }
@@ -358,26 +461,7 @@ export async function continueFromBetweenRoundsAction(
   // this round, top N continue").
   await applyRoundCutoff(session.id, current.advancementTopN);
 
-  const nowMs = Date.now();
-  const startedAt = new Date(nowMs);
-  const endsAt = new Date(nowMs + Math.max(1, next.timeLimitSeconds) * 1000);
-
-  await db
-    .update(gameSessions)
-    .set({
-      status: "active",
-      currentQuestionId: next.id,
-      questionStartedAt: startedAt,
-      questionEndsAt: endsAt,
-    })
-    .where(eq(gameSessions.id, session.id));
-
-  await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
-    questionId: next.id,
-    startedAt: startedAt.valueOf(),
-    endsAt: endsAt.valueOf(),
-    serverNow: nowMs,
-  });
+  await openQuestion(session.id, upperCode, next);
 
   return { ok: true };
 }
@@ -390,9 +474,10 @@ export async function pauseSessionAction(
 
   const { session, upperCode } = loaded;
 
-  // Pause is only valid from `active` or `reveal`. Lobby has no timer to
-  // freeze; paused→paused is a no-op; finished sessions stay finished.
-  if (session.status !== "active" && session.status !== "reveal") {
+  // Pause is only valid while a question is on screen (listening, reading,
+  // active, reveal). Lobby has no timer to freeze; paused→paused is a
+  // no-op; finished sessions stay finished.
+  if (!isPausable(session.status)) {
     return { errorKey: "invalidState" };
   }
 
@@ -426,11 +511,11 @@ export async function resumeSessionAction(
   if (session.status !== "paused") {
     return { errorKey: "invalidState" };
   }
-  // Defensive: pausedFromStatus must be one of active/reveal. If it ever
-  // got into an unexpected state (e.g. manual DB edit), bail rather than
+  // Defensive: pausedFromStatus must be a pausable status. If it ever got
+  // into an unexpected state (e.g. manual DB edit), bail rather than
   // silently corrupt the session.
   const target = session.pausedFromStatus;
-  if (target !== "active" && target !== "reveal") {
+  if (!isPausable(target)) {
     return { errorKey: "invalidState" };
   }
 
@@ -439,7 +524,8 @@ export async function resumeSessionAction(
     ? Math.max(0, nowMs - session.pausedAt.valueOf())
     : 0;
 
-  // Only `active` carries a live timer; for reveal, we just flip status back.
+  // Only `active` carries a live timer; for the others (listening, reading,
+  // reveal) we just flip the status back.
   // Shifting both timestamps preserves the player's remaining time and keeps
   // time-to-answer math accurate (CLAUDE.md §4.4 server-authoritative timing).
   const shouldShiftTimer =

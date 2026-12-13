@@ -42,7 +42,14 @@ import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import { questionResultsVisible } from "@/lib/live-quiz/block-reveal";
 import { BlockSummary } from "@/components/live/block-summary";
+import {
+  areAnswersVisible,
+  isClipPlayable,
+  isQuestionOnScreen,
+  isQuestionTextVisible,
+} from "@/lib/live-quiz/question-phase";
 import { AutoRevealOnTimeout } from "../auto-reveal-on-timeout";
+import { showQuestionAction } from "../actions";
 import { LiveHost } from "../live-host";
 import { PresentationShell } from "./presentation-shell";
 
@@ -291,6 +298,11 @@ export default async function HostPresentPage({
       ? currentQuestion.correctAnswer
       : null;
   const questionEndsAtMs = row.questionEndsAt?.valueOf() ?? null;
+  // Read first, answer second: the question text waits for its audio clip
+  // (`listening`), the options and the timer wait for the host's press
+  // (`reading`).
+  const textVisible = isQuestionTextVisible(row.status);
+  const answersVisible = areAnswersVisible(row.status);
 
   // Betting question at reveal: every team's stake and what it won or lost.
   const wagerResults =
@@ -619,7 +631,7 @@ export default async function HostPresentPage({
 
         {currentQuestion &&
           !(row.status === "reveal" && blockReveal.summary) &&
-          (row.status === "active" || row.status === "reveal") && (
+          isQuestionOnScreen(row.status) && (
             <div className="flex w-full max-w-5xl flex-col items-center gap-8">
               <div className="flex w-full items-center justify-between text-xs uppercase tracking-widest text-muted-foreground">
                 <span>
@@ -643,7 +655,7 @@ export default async function HostPresentPage({
                 </p>
               )}
 
-              {currentQuestion.questionType === "emoji" ? (
+              {!textVisible ? null : currentQuestion.questionType === "emoji" ? (
                 <EmojiDisplay
                   emoji={questionText}
                   className="text-8xl md:text-9xl"
@@ -665,7 +677,7 @@ export default async function HostPresentPage({
                   })}
                   text={questionText}
                 />
-              ) : currentQuestion.questionType === "decade" ? (
+              ) : currentQuestion.questionType === "decade" && answersVisible ? (
                 <DecadeYearDisplay
                   correctYear={
                     showReveal ? getNumber(currentQuestion.correctAnswer) : null
@@ -699,14 +711,16 @@ export default async function HostPresentPage({
                 })}
               </p>
 
-              <TvTimer
-                key={questionEndsAtMs ?? "no-question-timer"}
-                active={row.status === "active"}
-                endedLabel={t("timerEnded")}
-                endsAtMs={questionEndsAtMs}
-                label={t("timerRemaining")}
-                serverNowMs={row.serverNowMs}
-              />
+              {answersVisible && (
+                <TvTimer
+                  key={questionEndsAtMs ?? "no-question-timer"}
+                  active={row.status === "active"}
+                  endedLabel={t("timerEnded")}
+                  endsAtMs={questionEndsAtMs}
+                  label={t("timerRemaining")}
+                  serverNowMs={row.serverNowMs}
+                />
+              )}
 
               {extras.media && (
                 <QuestionMedia
@@ -715,7 +729,13 @@ export default async function HostPresentPage({
                   mediaKey={extras.media.key}
                   signedUrl={extras.media.signedUrl}
                   questionId={currentQuestion.id}
+                  playable={isClipPlayable(row.status)}
                   active={row.status === "active"}
+                  onClipEnded={
+                    isHost && row.status === "listening"
+                      ? showQuestionAction.bind(null, upper, currentQuestion.id)
+                      : undefined
+                  }
                   reveal={showReveal}
                   blurPx={extras.media.blurPx}
                   endsAtMs={questionEndsAtMs}
@@ -731,7 +751,8 @@ export default async function HostPresentPage({
                 />
               )}
 
-              {currentQuestion.questionType === "image_reveal" &&
+              {textVisible &&
+                currentQuestion.questionType === "image_reveal" &&
                 signedImageUrl && (
                   <BlurredImage
                     alt={questionText}
@@ -746,7 +767,8 @@ export default async function HostPresentPage({
                   />
                 )}
 
-              {currentOptions.length > 0 &&
+              {answersVisible &&
+                currentOptions.length > 0 &&
                 currentQuestion.questionType === "multiple_choice" && (
                   <ol
                     className={`grid w-full gap-3 md:grid-cols-2 ${

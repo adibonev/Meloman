@@ -5,21 +5,19 @@ import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import {
+  isPausable,
+  type SessionStatus,
+} from "@/lib/live-quiz/question-phase";
+import {
   continueFromBetweenRoundsAction,
   nextQuestionAction,
+  openAnswersAction,
   pauseSessionAction,
   resumeSessionAction,
   revealAnswerAction,
+  showQuestionAction,
   startQuizAction,
 } from "./actions";
-
-type SessionStatus =
-  | "lobby"
-  | "active"
-  | "reveal"
-  | "between_rounds"
-  | "paused"
-  | "finished";
 
 type ServerErrorKey =
   | "unauthorized"
@@ -79,6 +77,24 @@ export function HostControls({
             {isPending ? t("working") : t("startQuiz")}
           </Button>
         )}
+        {status === "listening" && (
+          <Button
+            type="button"
+            onClick={() => runAction(() => showQuestionAction(code))}
+            disabled={isPending}
+          >
+            {isPending ? t("working") : t("showQuestion")}
+          </Button>
+        )}
+        {status === "reading" && (
+          <Button
+            type="button"
+            onClick={() => runAction(() => openAnswersAction(code))}
+            disabled={isPending}
+          >
+            {isPending ? t("working") : t("openAnswers")}
+          </Button>
+        )}
         {status === "active" && (
           <Button
             type="button"
@@ -108,7 +124,7 @@ export function HostControls({
             {isPending ? t("working") : t("startNextRound")}
           </Button>
         )}
-        {(status === "active" || status === "reveal") && (
+        {isPausable(status) && (
           <Button
             type="button"
             variant="outline"

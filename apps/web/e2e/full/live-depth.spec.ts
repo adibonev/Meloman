@@ -75,6 +75,10 @@ test.describe("live game depth", () => {
       await host
         .getByRole("button", { name: "Start", exact: true })
         .click();
+      // Question first, answers on the second press.
+      await host
+        .getByRole("button", { name: "Show answers" })
+        .click();
       await expect(
         captain.getByText("Pick the loser")
       ).toBeVisible({ timeout: 20_000 });
@@ -163,6 +167,10 @@ test.describe("live game depth", () => {
 
       await host
         .getByRole("button", { name: "Start", exact: true })
+        .click();
+      // Question first, answers on the second press.
+      await host
+        .getByRole("button", { name: "Show answers" })
         .click();
       await expect(
         captain.getByText("Who recorded Bohemian Rhapsody?")

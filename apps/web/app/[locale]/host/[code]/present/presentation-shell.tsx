@@ -14,21 +14,19 @@ import {
   useFullscreen,
 } from "@/components/live/use-fullscreen";
 import {
+  isPausable,
+  type SessionStatus,
+} from "@/lib/live-quiz/question-phase";
+import {
   continueFromBetweenRoundsAction,
   nextQuestionAction,
+  openAnswersAction,
   pauseSessionAction,
   resumeSessionAction,
   revealAnswerAction,
+  showQuestionAction,
   startQuizAction,
 } from "../actions";
-
-type SessionStatus =
-  | "lobby"
-  | "active"
-  | "reveal"
-  | "between_rounds"
-  | "paused"
-  | "finished";
 
 type ServerErrorKey =
   | "unauthorized"
@@ -88,17 +86,17 @@ export function PresentationShell({
     if (!isHost) return;
 
     // SPACE drives the whole flow:
-    //   lobby           → start quiz
+    //   lobby           → start quiz (first question, only the question)
+    //   listening       → skip the rest of the clip, show the question
+    //   reading         → show the answers and start the timer
     //   active          → reveal answer
     //   reveal          → next question (or open between-rounds slide)
     //   between_rounds  → continue into next round (apply cutoff)
     // paused / finished have their own UX paths.
-    let action:
-      | typeof startQuizAction
-      | typeof revealAnswerAction
-      | typeof nextQuestionAction
-      | typeof continueFromBetweenRoundsAction;
+    let action: (code: string) => ReturnType<typeof startQuizAction>;
     if (status === "lobby") action = startQuizAction;
+    else if (status === "listening") action = showQuestionAction;
+    else if (status === "reading") action = openAnswersAction;
     else if (status === "active") action = revealAnswerAction;
     else if (status === "reveal") action = nextQuestionAction;
     else if (status === "between_rounds") action = continueFromBetweenRoundsAction;
@@ -118,7 +116,7 @@ export function PresentationShell({
   const togglePause = useCallback(() => {
     if (!isHost) return;
     let action: typeof pauseSessionAction | typeof resumeSessionAction;
-    if (status === "active" || status === "reveal") action = pauseSessionAction;
+    if (isPausable(status)) action = pauseSessionAction;
     else if (status === "paused") action = resumeSessionAction;
     else return;
 

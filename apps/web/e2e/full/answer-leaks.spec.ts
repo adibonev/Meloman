@@ -47,6 +47,8 @@ test.describe("answer leaks", () => {
       await expect(captain).toHaveURL(new RegExp(`/play/${code}/lobby`));
 
       await host.getByRole("button", { name: "Start", exact: true }).click();
+      // Question first, answers on the second press.
+      await host.getByRole("button", { name: "Show answers" }).click();
       await expect(captain.getByText("Leak check: which word?")).toBeVisible({
         timeout: 20_000,
       });

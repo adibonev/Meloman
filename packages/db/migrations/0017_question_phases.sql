@@ -1,0 +1,2 @@
+ALTER TYPE "public"."game_session_status" ADD VALUE IF NOT EXISTS 'listening' BEFORE 'active';--> statement-breakpoint
+ALTER TYPE "public"."game_session_status" ADD VALUE IF NOT EXISTS 'reading' BEFORE 'active';

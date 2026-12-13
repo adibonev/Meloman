@@ -5,6 +5,7 @@ import {
   createQuizWithRound,
   createTwoRoundQuiz,
   publishQuiz,
+  startFirstRound,
   uniqueTitle,
 } from "./_helpers";
 
@@ -25,8 +26,8 @@ test.describe("host controls", () => {
     await page.getByRole("button", { name: "Start live session" }).click();
     await expect(page).toHaveURL(/\/en\/host\/[A-Z0-9]+$/);
 
-    // lobby → active
-    await page.getByRole("button", { name: "Start", exact: true }).click();
+    // lobby → round rules slide → active
+    await startFirstRound(page);
     await expect(
       page.getByRole("button", { name: "Reveal answer" })
     ).toBeVisible();
@@ -84,7 +85,7 @@ test.describe("host controls", () => {
 
       // Host plays round 1 alone: lobby → active → reveal →
       // between_rounds (next question lives in round 2).
-      await host.getByRole("button", { name: "Start", exact: true }).click();
+      await startFirstRound(host);
       await host
         .getByRole("button", { name: "Reveal answer" })
         .click();

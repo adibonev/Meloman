@@ -471,8 +471,8 @@
       "mystery_artist": "Mystery Artist",
       "final": "Final"
     },
-    "introSlideTextLabel": "Intro slide text (optional)",
-    "introSlideTextHint": "Short description shown before the first question (e.g. \"5 questions, 1 point each\").",
+    "introSlideTextLabel": "Round rules (optional)",
+    "introSlideTextHint": "Shown on the TV and on phones before the round's first question, e.g. \"5 questions, 1 point each\". Plain text; line breaks are kept. Without rules only the round name is shown.",
     "advancementTopNLabel": "How many teams advance after this round",
     "advancementTopNHint": "0 = everyone continues. >0 = top N teams by score advance; the rest become spectators.",
     "submit": "Create round",
@@ -631,6 +631,17 @@
     "loading": "Searching...",
     "error": "Spotify did not respond. Please try again.",
     "noResults": "No results."
+  },
+  "RoundRules": {
+    "roundOf": "Round {number} of {total}",
+    "getReady": "Get ready!",
+    "rulesHeading": "Rules",
+    "startRound": "Start the round",
+    "hostHint": "Read the rules out loud, then start the round (Space on the TV screen).",
+    "phoneHint": "The first question comes when the host starts the round.",
+    "rulesButton": "Rules",
+    "close": "Close",
+    "spaceHint": "Space — start the round"
   },
   "WikipediaSearch": {
     "label": "Search Wikipedia",
@@ -811,6 +822,7 @@
     "backToLobby": "Back to lobby",
     "status": {
       "lobby": "Waiting for players",
+      "round_intro": "Round rules",
       "active": "Question in progress",
       "reveal": "Revealing",
       "between_rounds": "Between rounds",
@@ -919,6 +931,7 @@
     "statusLabel": "Status",
     "status": {
       "lobby": "Waiting for players",
+      "round_intro": "Round rules",
       "active": "Question in progress",
       "reveal": "Revealing",
       "between_rounds": "Between rounds",

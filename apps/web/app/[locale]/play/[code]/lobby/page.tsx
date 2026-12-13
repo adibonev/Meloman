@@ -27,7 +27,10 @@ import { LiveLobby } from "./live-lobby";
 import { TeamSwitcher } from "./team-switcher";
 import { liveStamp } from "@/lib/live-quiz/live-stamp";
 import { DEFAULT_MAX_WAGER } from "@/lib/live-quiz/wager";
+import { loadRoundInfo } from "@/lib/live-quiz/round-info";
+import { RoundRulesButton } from "@/components/live/round-rules-button";
 import { QuestionPanel } from "./question-panel";
+import { RoundIntroPanel } from "./round-intro-panel";
 
 function getStringArray(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
@@ -396,6 +399,13 @@ export default async function PlayLobbyPage({
       }
     : null;
   const questionEndsAtMs = sessionRow.questionEndsAt?.valueOf() ?? null;
+  // The coming round on the rules slide; the current one during play (for
+  // the "Правила" button).
+  const roundInfo = await loadRoundInfo({
+    quizId: sessionRow.quizId,
+    status: sessionRow.status,
+    currentQuestionId: sessionRow.currentQuestionId,
+  });
 
   return (
     <QuizTheme theme={sessionRow.quizTheme}>
@@ -447,32 +457,43 @@ export default async function PlayLobbyPage({
         }))}
       />
 
-      <QuestionPanel
-        key={questionForPanel?.id ?? sessionRow.status}
-        code={upperCode}
-        status={sessionRow.status}
-        question={questionForPanel}
-        isCaptain={isCaptain}
-        hasSubmitted={existingAnswer !== undefined}
-        teamResult={
-          existingAnswer && resultsVisible
-            ? {
-                isCorrect: existingAnswer.isCorrect,
-                pointsAwarded: existingAnswer.pointsAwarded,
-                submittedAnswer: existingAnswer.submittedAnswer,
-                wager: existingAnswer.wager,
-              }
-            : null
-        }
-        isEliminated={isEliminated}
-        cutoffApplied={cutoffApplied}
-        leaderboard={playerLeaderboard}
-        myTeamId={myTeam.id}
-        blockMode={blockReveal.mode}
-        blockSummary={blockReveal.summary}
-        timerEndsAtMs={questionEndsAtMs}
-        serverNowMs={sessionRow.serverNowMs}
-      />
+      {/* Rules slide: nothing about the coming question is on the page */}
+      {/* (current_question_id is still the last played one). */}
+      {sessionRow.status === "round_intro" ? (
+        <RoundIntroPanel round={roundInfo} isEliminated={isEliminated} />
+      ) : (
+        <>
+          {roundInfo?.rules && (
+            <RoundRulesButton title={roundInfo.title} rules={roundInfo.rules} />
+          )}
+          <QuestionPanel
+            key={questionForPanel?.id ?? sessionRow.status}
+            code={upperCode}
+            status={sessionRow.status}
+            question={questionForPanel}
+            isCaptain={isCaptain}
+            hasSubmitted={existingAnswer !== undefined}
+            teamResult={
+              existingAnswer && resultsVisible
+                ? {
+                    isCorrect: existingAnswer.isCorrect,
+                    pointsAwarded: existingAnswer.pointsAwarded,
+                    submittedAnswer: existingAnswer.submittedAnswer,
+                    wager: existingAnswer.wager,
+                  }
+                : null
+            }
+            isEliminated={isEliminated}
+            cutoffApplied={cutoffApplied}
+            leaderboard={playerLeaderboard}
+            myTeamId={myTeam.id}
+            blockMode={blockReveal.mode}
+            blockSummary={blockReveal.summary}
+            timerEndsAtMs={questionEndsAtMs}
+            serverNowMs={sessionRow.serverNowMs}
+          />
+        </>
+      )}
 
       {sessionRow.status === "finished" && isGuest && (
         <section className="space-y-4 rounded-lg border border-border border-l-2 border-l-primary bg-card p-6 text-center">

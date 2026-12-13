@@ -12,9 +12,13 @@ import { questions } from "./questions";
 import { users } from "./users";
 
 // Live-quiz state machine. Strict transitions are enforced in the Server
-// Actions that drive the host: lobby → active → reveal → active/finished,
-// with paused as a sidecar from active or reveal. Every API endpoint that
-// mutates session state MUST validate the current status (see CLAUDE.md §4.2).
+// Actions that drive the host: lobby → round_intro → active → reveal →
+// active/between_rounds/finished, between_rounds → round_intro, with paused
+// as a sidecar from active or reveal. round_intro is the rules slide before
+// a round's first question; current_question_id still points at the last
+// played question then (null before round 1), so the next question isn't
+// sent anywhere early. Every API endpoint that mutates session state MUST
+// validate the current status (see CLAUDE.md §4.2).
 export const gameSessionStatusEnum = pgEnum("game_session_status", [
   "lobby",
   "active",
@@ -22,6 +26,7 @@ export const gameSessionStatusEnum = pgEnum("game_session_status", [
   "between_rounds",
   "paused",
   "finished",
+  "round_intro",
 ]);
 
 export const gameSessions = pgTable(

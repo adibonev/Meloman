@@ -23,6 +23,8 @@ import {
 } from "./answer-override-panel";
 import { AutoRevealOnTimeout } from "./auto-reveal-on-timeout";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
+import { loadRoundInfo } from "@/lib/live-quiz/round-info";
+import { RoundIntro } from "@/components/live/round-intro";
 import { LiveHost } from "./live-host";
 import { HostControls } from "./host-controls";
 import { ScoreAdjustPanel } from "./score-adjust-panel";
@@ -88,6 +90,7 @@ export default async function HostLobbyPage({
   setRequestLocale(locale);
   const t = await getTranslations("HostLobby");
   const te = await getTranslations("Events");
+  const tRules = await getTranslations("RoundRules");
 
   const session = await auth();
   if (!session?.user?.id) notFound();
@@ -190,6 +193,16 @@ export default async function HostLobbyPage({
   );
 
   const totalPlayers = allMembers.length;
+
+  // Round rules slide (status round_intro): the coming round.
+  const introRound =
+    row.status === "round_intro"
+      ? await loadRoundInfo({
+          quizId: row.quizId,
+          status: row.status,
+          currentQuestionId: row.currentQuestionId,
+        })
+      : null;
 
   const [currentQuestion] = row.currentQuestionId
     ? await db
@@ -409,6 +422,24 @@ export default async function HostLobbyPage({
         {t("openPresentation")}
       </Link>
 
+      {introRound && (
+        <section
+          data-testid="host-round-intro"
+          className="space-y-4 rounded-md border border-border bg-card px-4 py-5"
+        >
+          <RoundIntro
+            number={introRound.number}
+            total={introRound.total}
+            title={introRound.title}
+            rules={introRound.rules}
+            variant="phone"
+          />
+          <p className="text-center text-sm text-muted-foreground">
+            {tRules("hostHint")}
+          </p>
+        </section>
+      )}
+
       {row.status === "between_rounds" && (
         <section className="space-y-3 rounded-md border border-amber-400/40 bg-amber-400/5 px-4 py-5">
           <div className="space-y-1 text-center">
@@ -438,7 +469,10 @@ export default async function HostLobbyPage({
         />
       )}
 
-      {currentQuestion && row.status !== "between_rounds" && (
+      {/* On the rules slide the current question is the one already played. */}
+      {currentQuestion &&
+        row.status !== "between_rounds" &&
+        row.status !== "round_intro" && (
         <section className="space-y-4 rounded-md border border-border bg-card px-4 py-5">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs uppercase tracking-widest text-muted-foreground">
             <span>{t("currentQuestionTitle")}</span>

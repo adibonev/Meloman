@@ -699,6 +699,26 @@
       "generic": "Something went wrong. Please try again."
     }
   },
+  "TeamSwitch": {
+    "open": "Switch team",
+    "title": "Move to another team",
+    "cancel": "Cancel",
+    "noOtherTeams": "No other teams yet. As soon as someone creates one, it shows up here.",
+    "lastMemberHint": "You're the last one in \"{team}\" — the team disappears when you leave.",
+    "captainHint": "You're the captain — the role passes to the next teammate.",
+    "switching": "Moving you…",
+    "errors": {
+      "unauthorized": "You're not signed in. Refresh the page.",
+      "invalidData": "Invalid data. Refresh the page.",
+      "sessionNotFound": "No quiz with this code.",
+      "sessionNotJoinable": "The game has started — you can't switch teams anymore.",
+      "teamNotFound": "This team no longer exists.",
+      "teamFull": "This team is full. Pick another one.",
+      "notMember": "You're not on a team in this game. Refresh the page.",
+      "sameTeam": "You're already on this team.",
+      "generic": "Couldn't switch team. Try again."
+    }
+  },
   "PlayLobby": {
     "eyebrow": "Live quiz · Code {code}",
     "yourTeam": "Your team",

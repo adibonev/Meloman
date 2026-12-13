@@ -3,12 +3,21 @@ import {
   joinAsAnonymousSchema,
   joinTeamSchema,
   submitAnswerSchema,
+  switchTeamSchema,
 } from "./play";
 
 const DEVICE_FINGERPRINT = "device-fingerprint-123";
 const TEAM_ID = "95e6f2a9-0c4e-41a3-bafe-123456789abc";
 
 describe("play schemas", () => {
+  it("validates switch-team payloads (team id only)", () => {
+    expect(switchTeamSchema.safeParse({ teamId: TEAM_ID }).success).toBe(true);
+    expect(switchTeamSchema.safeParse({ teamId: "team-b" }).success).toBe(
+      false
+    );
+    expect(switchTeamSchema.safeParse({ teamId: null }).success).toBe(false);
+  });
+
   it("validates anonymous player names", () => {
     expect(
       joinAsAnonymousSchema.safeParse({ displayName: "Adi" }).success

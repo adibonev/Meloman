@@ -18,6 +18,32 @@ export function wagerSchema(maxWager: number) {
 }
 
 /**
+ * Highest stake a team may pick: the question's max, but never more than
+ * the points the team has (Adi's rule since 2026-12: a team with 3 points
+ * can stake at most 3, a team with 0 can only stake 0).
+ */
+export function wagerCap(maxWager: number, teamScore: number): number {
+  return Math.max(0, Math.min(maxWager, Math.floor(teamScore)));
+}
+
+/**
+ * Up to this many stakes (0..cap) the phone shows one button per stake;
+ * above it a number field, so a max of 100 does not become 101 buttons.
+ */
+export const WAGER_BUTTON_LIMIT = 20;
+
+/**
+ * The phone's wager state is a string ("" until the captain picks one).
+ * Returns the stake when it is a valid pick for this cap, else null, so
+ * the answer can't be sent without a deliberate wager.
+ */
+export function pickedWager(value: string, cap: number): number | null {
+  if (value.trim() === "") return null;
+  const parsed = wagerSchema(cap).safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+/**
  * Points a wager is worth: a correct answer wins the wager, a wrong one
  * loses it, but a team's total never drops below 0. `scoreBefore` is the
  * team total before this answer counted — pass it (not the live total) so

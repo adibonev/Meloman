@@ -31,6 +31,7 @@ import { gradeAnswer } from "@/lib/live-quiz/grading";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import {
   DEFAULT_MAX_WAGER,
+  wagerCap,
   wagerPoints,
   wagerSchema,
 } from "@/lib/live-quiz/wager";
@@ -593,10 +594,15 @@ export async function submitTeamAnswer(
 
   // Betting question: the stake replaces the normal points. One answer per
   // team per question, so the team total read above is the score before.
+  // The stake is capped by that total too (the phone offers the same cap).
   let wager: number | null = null;
   let pointsAwarded = grade.pointsAwarded;
   if (question.isWager) {
-    const parsedWager = wagerSchema(question.maxWager ?? DEFAULT_MAX_WAGER)
+    const cap = wagerCap(
+      question.maxWager ?? DEFAULT_MAX_WAGER,
+      membership.totalScore
+    );
+    const parsedWager = wagerSchema(cap)
       .safeParse(rawWager === undefined || rawWager === null || rawWager === "" ? 0 : rawWager);
     if (!parsedWager.success) return { errorKey: "invalidWager" };
     wager = parsedWager.data;

@@ -10,19 +10,16 @@ import { BlockSummary } from "@/components/live/block-summary";
 import { TimerCountdown } from "@/components/live/timer-countdown";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { DecadeTimeline } from "@/components/live/decade-timeline";
 import { EmojiDisplay } from "@/components/live/emoji-display";
 import { PreloadedImage } from "@/components/live/question-media";
-import {
-  DECADE_MAX_YEAR,
-  DECADE_MIN_YEAR,
-  decadeFromYear,
-} from "@/lib/schemas/question";
+import { pickedWager, wagerCap } from "@/lib/live-quiz/wager";
 import type {
   BlockRevealMode,
   BlockSummary as BlockSummaryData,
 } from "@/lib/live-quiz/block-reveal";
 import { submitAnswerAction } from "../actions";
+import { DecadeAnswerForm } from "./decade-answer-form";
+import { WagerPicker } from "./wager-picker";
 
 type QuestionType =
   | "multiple_choice"
@@ -372,49 +369,17 @@ export function QuestionPanel({
   const [lyricAnswers, setLyricAnswers] = useState<string[]>(
     Array.from({ length: Math.max(1, question?.blankCount ?? 1) }, () => "")
   );
-  const [decade, setDecade] = useState("");
-  const [year, setYear] = useState("");
   const [wager, setWager] = useState("");
   const [isPending, startTransition] = useTransition();
 
-  // Year input is constrained to the selected decade. If the captain switches
-  // decade after typing a year, we clear the year so they don't submit a
-  // self-contradictory guess (e.g. decade 1970 + year 1985).
-  const decadeStart = decade === "" ? null : Number(decade);
-  const decadeEnd = decadeStart === null ? null : decadeStart + 9;
-  const yearNum = Number(year);
-  const yearOutsideDecade =
-    year !== "" &&
-    decadeStart !== null &&
-    decadeEnd !== null &&
-    Number.isFinite(yearNum) &&
-    (yearNum < decadeStart || yearNum > decadeEnd);
-
-  // Typing a full year picks its decade, so the captain needs one field.
-  function handleYearChange(value: string) {
-    setYear(value);
-    const typed = Number(value);
-    if (
-      /^\d{4}$/.test(value) &&
-      typed >= DECADE_MIN_YEAR &&
-      typed <= DECADE_MAX_YEAR
-    ) {
-      setDecade(String(decadeFromYear(typed)));
-    }
-  }
-
-  function handleDecadeChange(value: string) {
-    setDecade(value);
-    const nextStart = Number(value);
-    const currentYear = Number(year);
-    if (
-      year !== "" &&
-      Number.isFinite(currentYear) &&
-      (currentYear < nextStart || currentYear > nextStart + 9)
-    ) {
-      setYear("");
-    }
-  }
+  // Betting question: the stake is capped by the team's points (masked the
+  // same way as the leaderboard, so a block's hidden points don't leak),
+  // and must be picked before the answer can go.
+  const teamScore =
+    leaderboard.find((team) => team.id === myTeamId)?.totalScore ?? 0;
+  const maxWager = question?.maxWager ?? null;
+  const cap = maxWager === null ? null : wagerCap(maxWager, teamScore);
+  const wagerMissing = cap !== null && pickedWager(wager, cap) === null;
 
   function runSubmit(formData: FormData, optionIndex: number | null = null) {
     if (!question) return;
@@ -442,6 +407,7 @@ export function QuestionPanel({
 
   function submitTextAnswer(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (wagerMissing) return;
     const formData = new FormData();
     formData.set("textAnswer", textAnswer);
     runSubmit(formData);
@@ -453,14 +419,6 @@ export function QuestionPanel({
     for (const answer of lyricAnswers) {
       formData.append("lyricAnswers", answer);
     }
-    runSubmit(formData);
-  }
-
-  function submitDecadeAnswer(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const formData = new FormData();
-    formData.set("decade", decade);
-    formData.set("year", year);
     runSubmit(formData);
   }
 
@@ -656,24 +614,21 @@ export function QuestionPanel({
 
       {showTextInput && (
         <form onSubmit={submitTextAnswer} className="space-y-2">
-          {question.maxWager !== null && (
-            <div className="space-y-1 rounded-md border border-amber-400/40 bg-amber-400/5 p-3">
-              <Label htmlFor="wager-answer">
-                {t("wagerLabel", { max: question.maxWager })}
-              </Label>
-              <Input
-                id="wager-answer"
-                type="number"
-                inputMode="numeric"
-                min={0}
-                max={question.maxWager}
-                value={wager}
-                onChange={(event) => setWager(event.target.value)}
-                disabled={!canSubmit || isPending}
-                className="h-11 text-base"
-              />
-              <p className="text-xs text-muted-foreground">{t("wagerHint")}</p>
-            </div>
+          {/* Only while answering: after the submit the score (and so the
+              cap) moves on, and the result banner shows the stake. */}
+          {maxWager !== null &&
+            cap !== null &&
+            status === "active" &&
+            !hasSubmitted && (
+            <WagerPicker
+              cap={cap}
+              maxWager={maxWager}
+              teamScore={teamScore}
+              value={wager}
+              onChange={setWager}
+              disabled={!canSubmit || isPending}
+              showMissing={canSubmit && wagerMissing}
+            />
           )}
           <Label htmlFor="text-answer" className="sr-only">
             {t("textAnswerLabel")}
@@ -689,7 +644,7 @@ export function QuestionPanel({
           />
           <Button
             type="submit"
-            disabled={!canSubmit || isPending}
+            disabled={!canSubmit || isPending || wagerMissing}
             className="h-12 w-full text-base"
           >
             {isPending ? t("submittingAnswer") : t("submitAnswer")}
@@ -731,52 +686,11 @@ export function QuestionPanel({
       )}
 
       {question.questionType === "decade" && (
-        <form onSubmit={submitDecadeAnswer} className="space-y-3">
-          <div className="space-y-1">
-            <Label>{t("decadeLabel")}</Label>
-            <DecadeTimeline
-              value={decadeStart}
-              onChange={(value) => handleDecadeChange(String(value))}
-              disabled={!canSubmit || isPending}
-              centuryLabel={(century) => t("centuryLabel", { century })}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="year-answer">{t("yearOptionalLabel")}</Label>
-            <Input
-              id="year-answer"
-              type="number"
-              inputMode="numeric"
-              min={DECADE_MIN_YEAR}
-              max={DECADE_MAX_YEAR}
-              value={year}
-              onChange={(event) => handleYearChange(event.target.value)}
-              disabled={!canSubmit || isPending}
-              autoComplete="off"
-              className="h-11 text-base"
-            />
-            <p className="text-xs text-muted-foreground">
-              {t("yearAutoDecadeHint")}
-            </p>
-            {yearOutsideDecade && decadeStart !== null && (
-              <p className="text-xs text-destructive">
-                {t("yearOutsideDecadeHint", {
-                  start: decadeStart,
-                  end: decadeStart + 9,
-                })}
-              </p>
-            )}
-          </div>
-          <Button
-            type="submit"
-            disabled={
-              !canSubmit || isPending || yearOutsideDecade || decade === ""
-            }
-            className="h-12 w-full text-base"
-          >
-            {isPending ? t("submittingAnswer") : t("submitAnswer")}
-          </Button>
-        </form>
+        <DecadeAnswerForm
+          disabled={!canSubmit}
+          isPending={isPending}
+          onSubmit={(formData) => runSubmit(formData)}
+        />
       )}
 
       {status === "active" && !isCaptain && (

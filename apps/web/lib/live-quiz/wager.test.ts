@@ -1,4 +1,10 @@
-import { DEFAULT_MAX_WAGER, wagerPoints, wagerSchema } from "./wager";
+import {
+  DEFAULT_MAX_WAGER,
+  pickedWager,
+  wagerCap,
+  wagerPoints,
+  wagerSchema,
+} from "./wager";
 
 describe("wager scoring", () => {
   it("wins the wager on a correct answer", () => {
@@ -48,5 +54,41 @@ describe("wager validation", () => {
     expect(schema.safeParse("-1").success).toBe(false);
     expect(schema.safeParse("11").success).toBe(false);
     expect(schema.safeParse("2.5").success).toBe(false);
+  });
+});
+
+describe("wager cap", () => {
+  it("is the question's max when the team has more points", () => {
+    expect(wagerCap(10, 25)).toBe(10);
+  });
+
+  it("is the team's points when they are below the max", () => {
+    expect(wagerCap(10, 3)).toBe(3);
+  });
+
+  it("is 0 for a team with no points (or a negative score)", () => {
+    expect(wagerCap(10, 0)).toBe(0);
+    expect(wagerCap(10, -4)).toBe(0);
+  });
+});
+
+describe("picked wager", () => {
+  it("is null until a stake is picked", () => {
+    expect(pickedWager("", 10)).toBeNull();
+    expect(pickedWager("  ", 10)).toBeNull();
+  });
+
+  it("accepts 0 as a deliberate pick", () => {
+    expect(pickedWager("0", 10)).toBe(0);
+  });
+
+  it("returns stakes inside the cap", () => {
+    expect(pickedWager("3", 3)).toBe(3);
+  });
+
+  it("rejects stakes above the cap, negative or fractional", () => {
+    expect(pickedWager("4", 3)).toBeNull();
+    expect(pickedWager("-1", 10)).toBeNull();
+    expect(pickedWager("1.5", 10)).toBeNull();
   });
 });

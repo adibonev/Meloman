@@ -48,6 +48,8 @@ import {
   isQuestionOnScreen,
   isQuestionTextVisible,
 } from "@/lib/live-quiz/question-phase";
+import { RoundIntro } from "@/components/live/round-intro";
+import { loadRoundInfo } from "@/lib/live-quiz/round-info";
 import { AutoRevealOnTimeout } from "../auto-reveal-on-timeout";
 import { showQuestionAction } from "../actions";
 import { LiveHost } from "../live-host";
@@ -411,6 +413,15 @@ export default async function HostPresentPage({
   // Signed URLs are made fresh on every render (5-min expiry); the players
   // pick their source once per question, so a re-render doesn't restart them.
   const extras = await loadQuestionExtras(row.quizId, row.currentQuestionId);
+  // Round rules slide (status round_intro): the coming round.
+  const introRound =
+    row.status === "round_intro"
+      ? await loadRoundInfo({
+          quizId: row.quizId,
+          status: row.status,
+          currentQuestionId: row.currentQuestionId,
+        })
+      : null;
 
   let signedImageUrl: string | null = null;
   if (currentQuestion?.mediaUrl) {
@@ -589,6 +600,16 @@ export default async function HostPresentPage({
         )}
 
         {row.status === "finished" && <Podium teams={leaderboardTeams} />}
+
+        {introRound && (
+          <RoundIntro
+            number={introRound.number}
+            total={introRound.total}
+            title={introRound.title}
+            rules={introRound.rules}
+            variant="tv"
+          />
+        )}
 
         {row.status === "between_rounds" && (
           <div className="flex w-full max-w-4xl flex-col items-center gap-8">

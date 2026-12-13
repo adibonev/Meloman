@@ -17,6 +17,8 @@ import { questionMedia, type MediaRow } from "@/lib/live-quiz/question-media";
 
 export type SessionStatus =
   | "lobby"
+  // Rules slide before a round's first question (no question on screen).
+  | "round_intro"
   | "listening"
   | "reading"
   | "active"

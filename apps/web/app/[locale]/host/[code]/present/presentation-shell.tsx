@@ -26,6 +26,7 @@ import {
   revealAnswerAction,
   showQuestionAction,
   startQuizAction,
+  startRoundAction,
 } from "../actions";
 
 type ServerErrorKey =
@@ -86,15 +87,17 @@ export function PresentationShell({
     if (!isHost) return;
 
     // SPACE drives the whole flow:
-    //   lobby           → start quiz (first question, only the question)
+    //   lobby           → start quiz (round 1's rules slide)
+    //   round_intro     → start the round's first question (only the question)
     //   listening       → skip the rest of the clip, show the question
     //   reading         → show the answers and start the timer
     //   active          → reveal answer
     //   reveal          → next question (or open between-rounds slide)
-    //   between_rounds  → continue into next round (apply cutoff)
+    //   between_rounds  → apply cutoff, next round's rules slide
     // paused / finished have their own UX paths.
     let action: (code: string) => ReturnType<typeof startQuizAction>;
     if (status === "lobby") action = startQuizAction;
+    else if (status === "round_intro") action = startRoundAction;
     else if (status === "listening") action = showQuestionAction;
     else if (status === "reading") action = openAnswersAction;
     else if (status === "active") action = revealAnswerAction;

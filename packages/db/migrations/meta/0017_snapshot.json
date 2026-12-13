@@ -1,5 +1,5 @@
 {
-  "id": "41717474-04ac-4db2-b5a3-190078fe89f1",
+  "id": "bdd281a8-a6a8-4a7e-841c-0a95047f99d5",
   "prevId": "06e6f152-c1fc-4121-a7d0-19fc9842c6fc",
   "version": "7",
   "dialect": "postgresql",
@@ -1943,13 +1943,12 @@
       "schema": "public",
       "values": [
         "lobby",
-        "listening",
-        "reading",
         "active",
         "reveal",
         "between_rounds",
         "paused",
-        "finished"
+        "finished",
+        "round_intro"
       ]
     },
     "public.daily_content_type": {

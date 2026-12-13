@@ -46,7 +46,21 @@ test.describe("answer leaks", () => {
       await captain.getByRole("button", { name: "Create team" }).click();
       await expect(captain).toHaveURL(new RegExp(`/play/${code}/lobby`));
 
+      // --- Round rules slide: the coming question isn't sent yet ---
       await host.getByRole("button", { name: "Start", exact: true }).click();
+      await expect(captain.getByTestId("round-intro")).toBeVisible({
+        timeout: 20_000,
+      });
+      await captain.reload();
+      await expect(captain.getByTestId("round-intro")).toBeVisible({
+        timeout: 15_000,
+      });
+      expect(await captain.content()).not.toContain("Leak check");
+      expect(
+        JSON.stringify(await playState(capCtx.request, code))
+      ).not.toContain("Leak check");
+
+      await host.getByRole("button", { name: "Start the round" }).click();
       // Question first, answers on the second press.
       await host.getByRole("button", { name: "Show answers" }).click();
       await expect(captain.getByText("Leak check: which word?")).toBeVisible({

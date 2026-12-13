@@ -4,6 +4,7 @@ import {
   addMcQuestion,
   createQuizWithRound,
   publishQuiz,
+  startFirstRound,
   uniqueTitle,
 } from "./_helpers";
 
@@ -54,9 +55,7 @@ test.describe("live game loop", () => {
       ).toBeVisible({ timeout: 15_000 });
 
       // --- Host starts → player gets the question ---
-      await host.getByRole("button", { name: "Start", exact: true }).click();
-      // Question first, answers on the second press.
-      await host.getByRole("button", { name: "Show answers" }).click();
+      await startFirstRound(host);
       await expect(
         player.getByText("Pick the right one")
       ).toBeVisible({ timeout: 20_000 });

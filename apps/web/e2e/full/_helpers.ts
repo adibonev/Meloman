@@ -129,3 +129,12 @@ export async function openQuestionForm(
     })
     .click();
 }
+
+/** Host page: start the quiz from the lobby. "Start" opens round 1's rules
+ *  slide; "Start the round" then shows its first question, and "Show
+ *  answers" opens the answers and starts the timer. */
+export async function startFirstRound(host: Page) {
+  await host.getByRole("button", { name: "Start", exact: true }).click();
+  await host.getByRole("button", { name: "Start the round" }).click();
+  await host.getByRole("button", { name: "Show answers" }).click();
+}

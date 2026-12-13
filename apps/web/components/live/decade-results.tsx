@@ -31,7 +31,7 @@ export function DecadeResults({
   if (rows.length === 0) return null;
   return (
     <ul
-      className="grid w-full max-w-4xl gap-2 md:grid-cols-2"
+      className="grid w-full max-w-6xl gap-2 xl:grid-cols-2"
       data-testid="decade-results"
     >
       {rows.map((row) => (
@@ -43,7 +43,8 @@ export function DecadeResults({
           <span aria-hidden className="text-2xl">
             {row.avatarEmoji}
           </span>
-          <span className="min-w-0 flex-1 truncate font-heading text-lg uppercase tracking-wider">
+          {/* min width: the marks wrap below rather than squeeze the name. */}
+          <span className="min-w-32 flex-1 truncate font-heading text-lg uppercase tracking-wider">
             {row.name}
           </span>
           <span className="font-heading text-lg tabular-nums text-muted-foreground">

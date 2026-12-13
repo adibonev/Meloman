@@ -1,7 +1,8 @@
 import { Noto_Color_Emoji } from "next/font/google";
+import { emojiFontStack } from "./emoji-font-stack";
 
-// One color emoji font everywhere: Windows' own emoji font has no flags,
-// and a ZWJ sequence must look the same on the TV and on phones.
+// One color emoji font for the TV and Android: Windows' own emoji font has
+// no flags. Apple devices use their own (see emojiFontStack).
 const notoEmoji = Noto_Color_Emoji({
   weight: "400",
   subsets: ["emoji"],
@@ -18,9 +19,7 @@ export function EmojiDisplay({
   return (
     <p
       className={`leading-tight break-words ${className}`}
-      style={{
-        fontFamily: `${notoEmoji.style.fontFamily}, "Apple Color Emoji", "Segoe UI Emoji", sans-serif`,
-      }}
+      style={{ fontFamily: emojiFontStack(notoEmoji.style.fontFamily) }}
     >
       {emoji}
     </p>

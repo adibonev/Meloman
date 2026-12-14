@@ -476,6 +476,8 @@
     "introSlideTextHint": "Shown on the TV and on phones before the round's first question, e.g. \"5 questions, 1 point each\". Plain text; line breaks are kept. Without rules only the round name is shown.",
     "advancementTopNLabel": "How many teams advance after this round",
     "advancementTopNHint": "0 = everyone continues. >0 = top N teams by score advance; the rest become spectators.",
+    "questionFirstLabel": "Question first, then the answers",
+    "questionFirstHint": "Each question shows on its own first; the answers and the timer appear on the host's next press. Unticked, the question shows with its answers and the timer starts at once. An audio clip always plays first.",
     "submit": "Create round",
     "submitting": "Creating...",
     "errors": {
@@ -960,6 +962,7 @@
     "openPresentation": "Open fullscreen presentation",
     "startQuiz": "Start",
     "showQuestion": "Show question",
+    "showQuestionAndAnswers": "Show the question and answers",
     "openAnswers": "Show answers",
     "revealAnswer": "Reveal answer",
     "nextQuestion": "Next question",

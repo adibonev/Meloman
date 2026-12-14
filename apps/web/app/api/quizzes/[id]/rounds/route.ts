@@ -72,6 +72,7 @@ export async function POST(request: Request, { params }: Params) {
         parsed.data.advancementTopN === 0
           ? null
           : parsed.data.advancementTopN,
+      questionFirst: parsed.data.questionFirst,
       orderIndex: nextOrderIndex,
     })
     .returning({ id: rounds.id });

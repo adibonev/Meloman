@@ -37,9 +37,13 @@ export function HostControls({
   code,
   status,
   roundBreakPhase = null,
+  questionFirst = true,
 }: {
   code: string;
   status: SessionStatus;
+  // The current question's round shows the question alone first. When it
+  // doesn't, ending the clip opens the answers too, and the button says so.
+  questionFirst?: boolean;
   // Step of the round break while status is between_rounds.
   roundBreakPhase?: "intermission" | "ranking" | null;
 }) {
@@ -98,7 +102,11 @@ export function HostControls({
             onClick={() => runAction(() => showQuestionAction(code))}
             disabled={isPending}
           >
-            {isPending ? t("working") : t("showQuestion")}
+            {isPending
+              ? t("working")
+              : questionFirst
+                ? t("showQuestion")
+                : t("showQuestionAndAnswers")}
           </Button>
         )}
         {status === "reading" && (

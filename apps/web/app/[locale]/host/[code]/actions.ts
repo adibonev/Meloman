@@ -17,6 +17,7 @@ import { questionAfter } from "@/lib/live-quiz/round-intro";
 import {
   isPausable,
   openingStatus,
+  statusAfterClip,
   type OpeningStatus,
   type SessionStatus,
 } from "@/lib/live-quiz/question-phase";
@@ -154,47 +155,72 @@ async function loadOrderedQuestions(quizId: string) {
       roundOrderIndex: rounds.orderIndex,
       roundType: rounds.roundType,
       advancementTopN: rounds.advancementTopN,
+      questionFirst: rounds.questionFirst,
     })
     .from(questions)
     .innerJoin(rounds, eq(rounds.id, questions.roundId))
     .where(eq(rounds.quizId, quizId))
     .orderBy(asc(rounds.orderIndex), asc(questions.orderIndex));
   // Each question opens in `listening` when the TV plays an audio clip for
-  // it (its own or its block's), else straight in `reading`.
+  // it (its own or its block's), else in `reading`, or straight in `active`
+  // when its round skips the question-first step.
   const byId = new Map(rows.map((row) => [row.id, row]));
   const withOpening = rows.map((row) => ({
     ...row,
     opening: openingStatus(
       row,
-      row.parentQuestionId ? (byId.get(row.parentQuestionId) ?? null) : null
+      row.parentQuestionId ? (byId.get(row.parentQuestionId) ?? null) : null,
+      row.questionFirst
     ),
   }));
   // Block questions are skipped; their sub-questions play in their place.
   return playableQuestionOrder(withOpening);
 }
 
-// Puts a question on screen in its opening phase: only the question (or
-// first its audio clip), no answers and no timer yet. The timer starts in
-// openAnswersAction, on the host's next press.
+// The answer timer of a question whose answers open now.
+function answerWindow(timeLimitSeconds: number, nowMs: number) {
+  return {
+    startedAt: new Date(nowMs),
+    endsAt: new Date(nowMs + Math.max(1, timeLimitSeconds) * 1000),
+  };
+}
+
+// Puts a question on screen in its opening phase. Usually that is only the
+// question (or first its audio clip), with no answers and no timer yet: the
+// timer starts in openAnswersAction, on the host's next press. In a round
+// without the question-first step it opens in `active`, so the timer
+// starts now.
 async function openQuestion(
   sessionId: string,
   upperCode: string,
-  question: { id: string; opening: OpeningStatus }
+  question: { id: string; opening: OpeningStatus; timeLimitSeconds: number }
 ) {
+  const nowMs = Date.now();
+  const window =
+    question.opening === "active"
+      ? answerWindow(question.timeLimitSeconds, nowMs)
+      : null;
+
   await db
     .update(gameSessions)
     .set({
       status: question.opening,
       currentQuestionId: question.id,
-      questionStartedAt: null,
-      questionEndsAt: null,
+      questionStartedAt: window?.startedAt ?? null,
+      questionEndsAt: window?.endsAt ?? null,
     })
     .where(eq(gameSessions.id, sessionId));
 
   await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
     questionId: question.id,
     phase: question.opening,
-    serverNow: Date.now(),
+    ...(window
+      ? {
+          startedAt: window.startedAt.valueOf(),
+          endsAt: window.endsAt.valueOf(),
+        }
+      : {}),
+    serverNow: nowMs,
   });
 }
 
@@ -276,10 +302,12 @@ export async function startRoundAction(code: string): Promise<HostActionResult> 
 }
 
 // Clip finished on the TV (or the host skipped it): listening → reading,
-// the question text appears. `questionId` guards against a late "ended"
-// from the previous question's clip. Calling it again once the question is
-// already in `reading` is a harmless no-op, so a replay of the clip later
-// never hides or re-shows anything.
+// the question text appears; or listening → active (question, answers and
+// timer together) when the round skips the question-first step.
+// `questionId` guards against a late "ended" from the previous question's
+// clip. Calling it again once the question has moved on to that status is a
+// harmless no-op, so a replay of the clip later never hides or re-shows
+// anything.
 export async function showQuestionAction(
   code: string,
   questionId?: string
@@ -295,16 +323,52 @@ export async function showQuestionAction(
   if (questionId && questionId !== session.currentQuestionId) {
     return { errorKey: "invalidState" };
   }
-  if (session.status === "reading") return { ok: true };
+  // Past the clip only `reading` / `active` can be where it went (a no-op);
+  // a revealed question never goes back.
+  if (
+    session.status !== "listening" &&
+    session.status !== "reading" &&
+    session.status !== "active"
+  ) {
+    return { errorKey: "invalidState" };
+  }
+
+  const [question] = await db
+    .select({
+      timeLimitSeconds: questions.timeLimitSeconds,
+      questionFirst: rounds.questionFirst,
+    })
+    .from(questions)
+    .innerJoin(rounds, eq(rounds.id, questions.roundId))
+    .where(eq(questions.id, session.currentQuestionId))
+    .limit(1);
+  if (!question) {
+    return { errorKey: "noCurrentQuestion" };
+  }
+
+  const next = statusAfterClip(question.questionFirst);
+  if (session.status === next) return { ok: true };
   if (session.status !== "listening") {
     return { errorKey: "invalidState" };
   }
+
+  const nowMs = Date.now();
+  const window =
+    next === "active" ? answerWindow(question.timeLimitSeconds, nowMs) : null;
 
   // Conditional on the status so two callers (clip end + the host's
   // press) can't both move it on.
   const moved = await db
     .update(gameSessions)
-    .set({ status: "reading" })
+    .set(
+      window
+        ? {
+            status: next,
+            questionStartedAt: window.startedAt,
+            questionEndsAt: window.endsAt,
+          }
+        : { status: next }
+    )
     .where(
       and(
         eq(gameSessions.id, session.id),
@@ -316,8 +380,14 @@ export async function showQuestionAction(
 
   await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
     questionId: session.currentQuestionId,
-    phase: "reading",
-    serverNow: Date.now(),
+    phase: next,
+    ...(window
+      ? {
+          startedAt: window.startedAt.valueOf(),
+          endsAt: window.endsAt.valueOf(),
+        }
+      : {}),
+    serverNow: nowMs,
   });
 
   return { ok: true };
@@ -351,10 +421,7 @@ export async function openAnswersAction(
   }
 
   const nowMs = Date.now();
-  const startedAt = new Date(nowMs);
-  const endsAt = new Date(
-    nowMs + Math.max(1, question.timeLimitSeconds) * 1000
-  );
+  const { startedAt, endsAt } = answerWindow(question.timeLimitSeconds, nowMs);
 
   const moved = await db
     .update(gameSessions)

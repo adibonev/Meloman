@@ -1,4 +1,5 @@
 import {
+  boolean,
   index,
   integer,
   pgEnum,
@@ -33,6 +34,11 @@ export const rounds = pgTable(
     // eliminated. The final round itself usually leaves this null because
     // there's no round after it to advance into.
     advancementTopN: integer("advancement_top_n"),
+    // How the round's questions open on the TV and the phones. true: the
+    // question alone first, the options / answer field and the timer on the
+    // host's next press. false: question, answers and timer together. An
+    // audio clip still plays first either way.
+    questionFirst: boolean("question_first").notNull().default(true),
   },
   (table) => [index("rounds_quiz_idx").on(table.quizId)]
 );

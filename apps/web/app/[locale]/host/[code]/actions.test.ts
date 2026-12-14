@@ -73,6 +73,7 @@ function question(overrides: Row = {}): Row {
     roundOrderIndex: 0,
     roundType: "standard",
     advancementTopN: null,
+    questionFirst: true,
     ...overrides,
   };
 }
@@ -109,6 +110,48 @@ describe("startRoundAction", () => {
     );
   });
 
+  it("opens straight with the answers and the timer when the round skips the question-first step", async () => {
+    selectResults.push([
+      session({ status: "round_intro", currentQuestionId: null }),
+    ]);
+    selectResults.push([question({ questionFirst: false })]);
+
+    await startRoundAction("abc123");
+
+    expect(updates[0]).toMatchObject({
+      status: "active",
+      currentQuestionId: "q1",
+      questionStartedAt: new Date(1_000_000),
+      questionEndsAt: new Date(1_040_000),
+    });
+    expect(broadcast).toHaveBeenCalledWith(
+      "quiz-ABC123",
+      "question-started",
+      expect.objectContaining({ phase: "active", endsAt: 1_040_000 })
+    );
+  });
+
+  it("plays the clip first even when the round skips the question-first step", async () => {
+    selectResults.push([
+      session({ status: "round_intro", currentQuestionId: null }),
+    ]);
+    selectResults.push([
+      question({
+        mediaUrl: "q/clip.mp3",
+        mediaType: "audio",
+        questionFirst: false,
+      }),
+    ]);
+
+    await startRoundAction("abc123");
+
+    expect(updates[0]).toMatchObject({
+      status: "listening",
+      questionStartedAt: null,
+      questionEndsAt: null,
+    });
+  });
+
   it("opens an audio question with its clip first", async () => {
     selectResults.push([
       session({ status: "round_intro", currentQuestionId: null }),
@@ -124,8 +167,12 @@ describe("startRoundAction", () => {
 });
 
 describe("showQuestionAction", () => {
+  const questionFirstRound = { timeLimitSeconds: 40, questionFirst: true };
+  const answersWithQuestionRound = { timeLimitSeconds: 40, questionFirst: false };
+
   it("shows the question when the clip ends", async () => {
     selectResults.push([session({ status: "listening" })]);
+    selectResults.push([questionFirstRound]);
     updateResults.push([{ id: "s1" }]);
 
     await expect(showQuestionAction("ABC123", "q1")).resolves.toEqual({
@@ -140,6 +187,40 @@ describe("showQuestionAction", () => {
     );
   });
 
+  it("opens the answers and the timer when the clip ends in a round without the question-first step", async () => {
+    selectResults.push([session({ status: "listening" })]);
+    selectResults.push([answersWithQuestionRound]);
+    updateResults.push([{ id: "s1" }]);
+
+    await expect(showQuestionAction("ABC123", "q1")).resolves.toEqual({
+      ok: true,
+    });
+
+    expect(updates).toEqual([
+      {
+        status: "active",
+        questionStartedAt: new Date(1_000_000),
+        questionEndsAt: new Date(1_040_000),
+      },
+    ]);
+    expect(broadcast).toHaveBeenCalledWith(
+      "quiz-ABC123",
+      "question-started",
+      expect.objectContaining({ phase: "active", endsAt: 1_040_000 })
+    );
+  });
+
+  it("changes nothing when a replayed clip ends in a round without the question-first step", async () => {
+    selectResults.push([session({ status: "active" })]);
+    selectResults.push([answersWithQuestionRound]);
+
+    await expect(showQuestionAction("ABC123", "q1")).resolves.toEqual({
+      ok: true,
+    });
+    expect(updates).toEqual([]);
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
   it("ignores a late clip end from the previous question", async () => {
     selectResults.push([session({ status: "listening", currentQuestionId: "q2" })]);
 
@@ -151,6 +232,7 @@ describe("showQuestionAction", () => {
 
   it("changes nothing when the question already shows (a replay ended)", async () => {
     selectResults.push([session({ status: "reading" })]);
+    selectResults.push([questionFirstRound]);
 
     await expect(showQuestionAction("ABC123", "q1")).resolves.toEqual({
       ok: true,
@@ -162,6 +244,7 @@ describe("showQuestionAction", () => {
   it("never sends an answered question back to its question phase", async () => {
     for (const status of ["active", "reveal"]) {
       selectResults.push([session({ status })]);
+      if (status === "active") selectResults.push([questionFirstRound]);
       await expect(showQuestionAction("ABC123", "q1")).resolves.toEqual({
         errorKey: "invalidState",
       });

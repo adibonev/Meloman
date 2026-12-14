@@ -1,6 +1,7 @@
 import {
   createRoundSchema,
   normalizeRoundRules,
+  questionFirstFromForm,
   ROUND_RULES_MAX_LENGTH,
 } from "./round";
 
@@ -49,5 +50,27 @@ describe("round rules (introSlideText)", () => {
 describe("normalizeRoundRules", () => {
   it("handles old Mac line endings too", () => {
     expect(normalizeRoundRules("a\rb")).toBe("a\nb");
+  });
+});
+
+describe("question first (questionFirst)", () => {
+  it("reads the form's checkbox: only an explicit \"false\" turns it off", () => {
+    expect(questionFirstFromForm("false")).toBe(false);
+    expect(questionFirstFromForm("true")).toBe(true);
+    // Missing (an older form or a REST caller): question first, as before.
+    expect(questionFirstFromForm(null)).toBe(true);
+  });
+
+  it("is optional, so REST callers that don't send it still validate", () => {
+    const result = createRoundSchema.safeParse(BASE_ROUND);
+    expect(result.success).toBe(true);
+    expect(result.success && result.data.questionFirst).toBeUndefined();
+  });
+
+  it("accepts either setting", () => {
+    for (const questionFirst of [true, false]) {
+      const result = createRoundSchema.safeParse({ ...BASE_ROUND, questionFirst });
+      expect(result.success && result.data.questionFirst).toBe(questionFirst);
+    }
   });
 });

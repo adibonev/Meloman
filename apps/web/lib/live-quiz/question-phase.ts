@@ -12,6 +12,10 @@
 //   starts the timer. Answers are accepted only here.
 //
 // Replaying the clip later never sends the session back to `listening`.
+//
+// Each round picks this per round (rounds.question_first). With it off the
+// `reading` step is skipped: a question opens straight in `active`, or,
+// with an audio clip, in `listening` and then `active` when the clip ends.
 
 import { questionMedia, type MediaRow } from "@/lib/live-quiz/question-media";
 
@@ -27,19 +31,33 @@ export type SessionStatus =
   | "paused"
   | "finished";
 
-export type OpeningStatus = "listening" | "reading";
+export type OpeningStatus = "listening" | "reading" | "active";
+
+/** Where a question goes once its audio clip has played (or was skipped). */
+export type AfterClipStatus = "reading" | "active";
+
+/**
+ * The status a question goes to when there is (no longer) a clip to wait
+ * for: `reading` when its round shows the question first, else straight
+ * `active` (answers and timer with the question).
+ */
+export function statusAfterClip(questionFirst: boolean): AfterClipStatus {
+  return questionFirst ? "reading" : "active";
+}
 
 /**
  * The status a question opens in: `listening` when the TV plays an audio
- * clip for it (its own, or its block's shared one), else `reading`.
+ * clip for it (its own, or its block's shared one), else what its round
+ * picked (see statusAfterClip).
  */
 export function openingStatus(
   question: MediaRow,
-  block: MediaRow | null = null
+  block: MediaRow | null = null,
+  questionFirst = true
 ): OpeningStatus {
   return questionMedia(question, block)?.kind === "audio"
     ? "listening"
-    : "reading";
+    : statusAfterClip(questionFirst);
 }
 
 /** Statuses the host may pause from (and return to on resume). */

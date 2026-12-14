@@ -7,6 +7,7 @@ import {
   gameSessions,
   questions,
   quizzes,
+  rounds,
   teamMembers,
   teams,
   users,
@@ -220,8 +221,10 @@ export default async function HostLobbyPage({
           correctAnswer: questions.correctAnswer,
           pointsBase: questions.pointsBase,
           timeLimitSeconds: questions.timeLimitSeconds,
+          questionFirst: rounds.questionFirst,
         })
         .from(questions)
+        .innerJoin(rounds, eq(rounds.id, questions.roundId))
         .where(eq(questions.id, row.currentQuestionId))
         .limit(1)
     : [];
@@ -433,6 +436,7 @@ export default async function HostLobbyPage({
           code={upper}
           status={row.status}
           roundBreakPhase={roundBreakPhase}
+          questionFirst={currentQuestion?.questionFirst ?? true}
         />
       ) : (
         <p className="rounded-md bg-muted/30 px-4 py-3 text-sm text-muted-foreground">

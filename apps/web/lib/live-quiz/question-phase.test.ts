@@ -5,6 +5,7 @@ import {
   isQuestionOnScreen,
   isQuestionTextVisible,
   openingStatus,
+  statusAfterClip,
   type SessionStatus,
 } from "./question-phase";
 
@@ -56,6 +57,36 @@ describe("openingStatus", () => {
 
   it("doesn't wait for a clip an audio question doesn't have", () => {
     expect(openingStatus(row({ questionType: "audio" }))).toBe("reading");
+  });
+});
+
+describe("rounds without the question-first step", () => {
+  it("opens a plain question straight with its answers and timer", () => {
+    expect(openingStatus(row(), null, false)).toBe("active");
+    expect(
+      openingStatus(row({ mediaUrl: "q/pic.jpg", mediaType: "image" }), null, false)
+    ).toBe("active");
+  });
+
+  it("still plays an audio clip first", () => {
+    expect(
+      openingStatus(row({ mediaUrl: "q/clip.mp3", mediaType: "audio" }), null, false)
+    ).toBe("listening");
+    const block = row({
+      questionType: "block",
+      mediaUrl: "b/clip.mp3",
+      mediaType: "audio",
+    });
+    expect(openingStatus(row(), block, false)).toBe("listening");
+  });
+
+  it("goes from the clip straight to the answers", () => {
+    expect(statusAfterClip(false)).toBe("active");
+  });
+
+  it("keeps the reading step in question-first rounds (the default)", () => {
+    expect(statusAfterClip(true)).toBe("reading");
+    expect(openingStatus(row(), null, true)).toBe("reading");
   });
 });
 

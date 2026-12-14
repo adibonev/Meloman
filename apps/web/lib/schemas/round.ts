@@ -47,6 +47,17 @@ export const createRoundSchema = z.object({
     .int()
     .min(ADVANCEMENT_TOP_N_MIN, "advancementTopNMin")
     .max(ADVANCEMENT_TOP_N_MAX, "advancementTopNMax"),
+  // true: each question shows alone first, the answers and the timer on the
+  // host's next press. false: question and answers together. An audio clip
+  // plays first either way. See lib/live-quiz/question-phase.ts. Left out,
+  // a new round gets the database default (true) and an edit keeps it.
+  questionFirst: z.boolean().optional(),
 });
+
+// Server Actions get the checkbox as the string "true" / "false"; anything
+// else (missing included) keeps the default, question first.
+export function questionFirstFromForm(value: FormDataEntryValue | null): boolean {
+  return value !== "false";
+}
 
 export type CreateRoundInput = z.infer<typeof createRoundSchema>;

@@ -48,6 +48,7 @@ export function NewRoundForm({ quizId }: { quizId: string }) {
     defaultValues: {
       roundType: "standard",
       advancementTopN: 0,
+      questionFirst: true,
     },
   });
 
@@ -61,6 +62,7 @@ export function NewRoundForm({ quizId }: { quizId: string }) {
         formData.set("introSlideText", data.introSlideText);
       }
       formData.set("advancementTopN", String(data.advancementTopN));
+      formData.set("questionFirst", String(data.questionFirst));
       const result = await createRoundAction(quizId, formData);
       if (result?.errorKey) setServerErrorKey(result.errorKey);
     });
@@ -129,6 +131,22 @@ export function NewRoundForm({ quizId }: { quizId: string }) {
           </p>
         )}
       </div>
+
+      <label className="flex items-start gap-2">
+        <input
+          type="checkbox"
+          className="mt-0.5"
+          {...register("questionFirst")}
+        />
+        <span className="space-y-0.5">
+          <span className="block text-sm font-medium">
+            {t("questionFirstLabel")}
+          </span>
+          <span className="block text-xs text-muted-foreground">
+            {t("questionFirstHint")}
+          </span>
+        </span>
+      </label>
 
       {serverErrorKey && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

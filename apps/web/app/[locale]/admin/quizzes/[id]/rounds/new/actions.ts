@@ -6,7 +6,10 @@ import { db } from "@meloman/db";
 import { quizzes, rounds } from "@meloman/db/schema";
 import { auth } from "@/auth";
 import { redirect } from "@/i18n/navigation";
-import { createRoundSchema } from "@/lib/schemas/round";
+import {
+  createRoundSchema,
+  questionFirstFromForm,
+} from "@/lib/schemas/round";
 
 export async function createRoundAction(quizId: string, formData: FormData) {
   const session = await auth();
@@ -22,6 +25,7 @@ export async function createRoundAction(quizId: string, formData: FormData) {
     roundType: formData.get("roundType"),
     introSlideText: formData.get("introSlideText") ?? "",
     advancementTopN: formData.get("advancementTopN") ?? 0,
+    questionFirst: questionFirstFromForm(formData.get("questionFirst")),
   };
 
   const parsed = createRoundSchema.safeParse(raw);
@@ -55,6 +59,7 @@ export async function createRoundAction(quizId: string, formData: FormData) {
     introSlideText: parsed.data.introSlideText ?? null,
     advancementTopN:
       parsed.data.advancementTopN > 0 ? parsed.data.advancementTopN : null,
+    questionFirst: parsed.data.questionFirst,
     orderIndex: nextOrder,
   });
 

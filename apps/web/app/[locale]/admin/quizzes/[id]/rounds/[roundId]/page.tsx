@@ -168,6 +168,7 @@ export default async function AdminRoundDetailPage({
           roundType: round.roundType,
           introSlideText: round.introSlideText ?? "",
           advancementTopN: round.advancementTopN ?? 0,
+          questionFirst: round.questionFirst,
         }}
       />
 

@@ -45,7 +45,7 @@ test.describe("host controls", () => {
     ).toBeVisible();
   });
 
-  test("round with a ticked open question: break, review, ranking without points", async ({
+  test("round with a ticked open question: break, review, ranking", async ({
     browser,
   }) => {
     test.setTimeout(180_000);
@@ -128,13 +128,14 @@ test.describe("host controls", () => {
       await player.reload();
       await expect(player.getByTestId("round-break-intermission")).toBeVisible();
 
-      // End the break → standings with places, no points.
+      // End the break → standings. Round 2 is the last, so they carry points.
       await host.goto(`/en/host/${code}`);
       await host.getByRole("button", { name: "End break" }).click();
       const ranking = player.getByTestId("round-break-ranking");
       await expect(ranking).toBeVisible({ timeout: 15_000 });
       await expect(ranking.getByText("F Team")).toBeVisible();
       await expect(ranking.getByText("1.", { exact: true })).toBeVisible();
+      await expect(ranking.getByText("1 point", { exact: true })).toBeVisible();
 
       // The review page is read-only now.
       await host.goto(`/en/host/${code}/review`);

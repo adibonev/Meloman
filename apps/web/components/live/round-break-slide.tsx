@@ -13,8 +13,8 @@ const PLACE_COLORS: Record<number, string> = {
 
 /**
  * The TV between rounds. First the intermission cover (a drinks break;
- * nothing about answers or points), then the team order with places and
- * no points. The data passed in has no scores at all.
+ * nothing about answers or points), then the team order with places. Only
+ * the ranking before the last round carries points (see publicRanking).
  */
 export function RoundBreakSlide({
   phase,
@@ -101,6 +101,11 @@ export function RoundBreakSlide({
               <span className="flex-1 truncate text-left font-heading text-2xl uppercase tracking-wider">
                 {team.name}
               </span>
+              {team.points !== undefined && (
+                <span className="font-heading text-3xl font-black tabular-nums">
+                  {t("points", { points: team.points })}
+                </span>
+              )}
             </motion.li>
           ))}
         </ol>

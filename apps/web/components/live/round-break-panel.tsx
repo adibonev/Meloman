@@ -6,7 +6,7 @@ import type { RankingEntry } from "@/lib/live-quiz/round-ranking";
 
 /**
  * The player's phone between rounds: the intermission cover, then the
- * team order with places only (no points). Mirrors the TV slide.
+ * team order. Mirrors the TV slide.
  */
 export function RoundBreakPanel({
   phase,
@@ -92,6 +92,11 @@ export function RoundBreakPanel({
                   </span>
                 )}
               </span>
+              {team.points !== undefined && (
+                <span className="font-heading text-sm font-black tabular-nums">
+                  {t("points", { points: team.points })}
+                </span>
+              )}
             </li>
           );
         })}

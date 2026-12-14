@@ -21,7 +21,8 @@ import { loadQuestionExtras } from "@/lib/live-quiz/question-extras";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
 import { questionResultsVisible } from "@/lib/live-quiz/block-reveal";
 import { roundBreakPhaseOf } from "@/lib/live-quiz/answer-review";
-import { rankingWithoutPoints } from "@/lib/live-quiz/round-ranking";
+import { publicRanking } from "@/lib/live-quiz/round-ranking";
+import { loadIsLastRoundNext } from "@/lib/live-quiz/round-info";
 import { blurredImagePath } from "@/lib/live-quiz/blurred-image";
 import { IMAGE_BLUR_DEFAULT_PX } from "@/lib/schemas/question";
 import { CaptainControls } from "./captain-controls";
@@ -363,15 +364,25 @@ export default async function PlayLobbyPage({
     totalScore: tm.totalScore,
     isActive: tm.isActive,
   }));
-  // Between rounds: the intermission cover, then places without points
-  // (the scores never reach the phone).
+  // Between rounds: the intermission cover, then places. Points are added
+  // only before the last round (the wager); otherwise they never reach the
+  // phone.
   const roundBreakPhase = roundBreakPhaseOf(sessionRow);
+  const rankingShowsPoints =
+    roundBreakPhase === "ranking" &&
+    (await loadIsLastRoundNext(
+      sessionRow.quizId,
+      sessionRow.currentQuestionId
+    ));
   const roundBreak = roundBreakPhase
     ? {
         phase: roundBreakPhase,
         ranking:
           roundBreakPhase === "ranking"
-            ? rankingWithoutPoints(blockReveal.maskScores(sessionTeams))
+            ? publicRanking(
+                blockReveal.maskScores(sessionTeams),
+                rankingShowsPoints
+              )
             : [],
       }
     : null;

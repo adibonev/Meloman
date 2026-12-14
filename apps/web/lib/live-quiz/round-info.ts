@@ -4,6 +4,7 @@ import { db } from "@meloman/db";
 import { questions, rounds } from "@meloman/db/schema";
 import { playableQuestionOrder } from "./question-order";
 import { roundIdOnScreen, roundPosition } from "./round-intro";
+import { isLastRoundNext } from "./round-ranking";
 
 export type RoundInfo = {
   roundId: string;
@@ -69,4 +70,22 @@ export async function loadRoundInfo(input: {
     title: row.roundTitle,
     rules: rules === "" ? null : rules,
   };
+}
+
+/** Whether the between-rounds ranking should include the points. */
+export async function loadIsLastRoundNext(
+  quizId: string,
+  currentQuestionId: string | null
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: questions.id, roundId: questions.roundId })
+    .from(questions)
+    .innerJoin(rounds, eq(rounds.id, questions.roundId))
+    .where(eq(rounds.quizId, quizId))
+    .orderBy(asc(rounds.orderIndex), asc(questions.orderIndex));
+
+  return isLastRoundNext(
+    rows.map((row) => row.roundId),
+    rows.find((row) => row.id === currentQuestionId)?.roundId
+  );
 }

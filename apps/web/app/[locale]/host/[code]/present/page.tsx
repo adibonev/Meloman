@@ -19,7 +19,8 @@ import { Link } from "@/i18n/navigation";
 import { TvTimer } from "@/components/live/tv-timer";
 import { RoundBreakSlide } from "@/components/live/round-break-slide";
 import { roundBreakPhaseOf } from "@/lib/live-quiz/answer-review";
-import { rankingWithoutPoints } from "@/lib/live-quiz/round-ranking";
+import { publicRanking } from "@/lib/live-quiz/round-ranking";
+import { loadIsLastRoundNext } from "@/lib/live-quiz/round-info";
 import { BlurredImage } from "@/components/live/blurred-image";
 import { DecadeYearDisplay } from "@/components/live/decade-year-display";
 import { DecadeResults } from "@/components/live/decade-results";
@@ -157,6 +158,9 @@ export default async function HostPresentPage({
 
   const isHost = row.hostId === session.user.id;
   const roundBreakPhase = roundBreakPhaseOf(row);
+  const rankingShowsPoints =
+    roundBreakPhase === "ranking" &&
+    (await loadIsLastRoundNext(row.quizId, row.currentQuestionId));
 
   const sessionTeams = await db
     .select({
@@ -621,7 +625,10 @@ export default async function HostPresentPage({
             phase={roundBreakPhase}
             ranking={
               roundBreakPhase === "ranking"
-                ? rankingWithoutPoints(blockReveal.maskScores(sessionTeams))
+                ? publicRanking(
+                    blockReveal.maskScores(sessionTeams),
+                    rankingShowsPoints
+                  )
                 : []
             }
             roundTitle={currentQuestion?.roundTitle ?? null}

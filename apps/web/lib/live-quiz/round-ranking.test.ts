@@ -1,4 +1,8 @@
-import { rankingWithoutPoints, rankWithTies } from "./round-ranking";
+import {
+  isLastRoundNext,
+  publicRanking,
+  rankWithTies,
+} from "./round-ranking";
 
 const team = (id: string, totalScore: number) => ({ id, totalScore });
 
@@ -52,9 +56,9 @@ describe("rankWithTies", () => {
   });
 });
 
-describe("rankingWithoutPoints", () => {
+describe("publicRanking", () => {
   it("keeps places but drops the scores from the data", () => {
-    const ranking = rankingWithoutPoints([
+    const ranking = publicRanking([
       { id: "a", name: "A", color: "#f00", avatarEmoji: "🎸", totalScore: 4, isActive: true },
       { id: "b", name: "B", color: "#0f0", avatarEmoji: "🎤", totalScore: 6, isActive: false },
     ]);
@@ -63,5 +67,31 @@ describe("rankingWithoutPoints", () => {
       { id: "a", name: "A", color: "#f00", avatarEmoji: "🎸", place: 2, isActive: true },
     ]);
     expect(JSON.stringify(ranking)).not.toContain("totalScore");
+  });
+});
+
+describe("publicRanking with points", () => {
+  it("adds each team's score when asked to", () => {
+    const [first] = publicRanking(
+      [{ id: "a", name: "A", color: "#f00", avatarEmoji: "🎸", totalScore: 4, isActive: true }],
+      true
+    );
+    expect(first.points).toBe(4);
+  });
+});
+
+describe("isLastRoundNext", () => {
+  const roundIds = ["r1", "r1", "r2", "r3", "r3"];
+
+  it("is true only on the break before the last round", () => {
+    expect(isLastRoundNext(roundIds, "r1")).toBe(false);
+    expect(isLastRoundNext(roundIds, "r2")).toBe(true);
+    expect(isLastRoundNext(roundIds, "r3")).toBe(false);
+  });
+
+  it("is false when the current round is unknown", () => {
+    expect(isLastRoundNext(roundIds, undefined)).toBe(false);
+    expect(isLastRoundNext(["r1"], "nope")).toBe(false);
+    expect(isLastRoundNext([], "r1")).toBe(false);
   });
 });

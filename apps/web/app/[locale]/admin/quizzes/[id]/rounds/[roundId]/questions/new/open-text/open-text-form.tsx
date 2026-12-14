@@ -21,6 +21,7 @@ import {
   WagerFields,
   type WagerFieldsValue,
 } from "@/components/admin/wager-fields";
+import { AdminReviewField } from "@/components/admin/admin-review-field";
 import {
   appendQuestionId,
   type QuestionEdit,
@@ -57,7 +58,10 @@ export function OpenTextForm({
 }: {
   quizId: string;
   roundId: string;
-  edit?: QuestionEdit<FormShape> & { wager: WagerFieldsValue };
+  edit?: QuestionEdit<FormShape> & {
+    wager: WagerFieldsValue;
+    adminReview: boolean;
+  };
 }) {
   const t = useTranslations("AdminNewQuestion");
   const tValidation = useTranslations("Validation");
@@ -80,6 +84,7 @@ export function OpenTextForm({
   const [wager, setWager] = useState<WagerFieldsValue>(
     edit?.wager ?? { isWager: false, maxWager: DEFAULT_MAX_WAGER }
   );
+  const [adminReview, setAdminReview] = useState(edit?.adminReview ?? false);
 
   const {
     register,
@@ -136,6 +141,7 @@ export function OpenTextForm({
       formData.set("pointsBase", String(values.pointsBase));
       appendMediaField(formData, media);
       appendWagerFields(formData, wager);
+      formData.set("adminReview", String(adminReview));
       appendQuestionId(formData, edit);
       const result = await saveOpenTextQuestionAction(
         quizId,
@@ -241,6 +247,8 @@ export function OpenTextForm({
       />
 
       <WagerFields value={wager} onChange={setWager} />
+
+      <AdminReviewField checked={adminReview} onChange={setAdminReview} />
 
       {serverErrorKey && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

@@ -58,6 +58,7 @@ export async function saveOpenTextQuestionAction(
     acceptableAnswers: parsed.data.acceptableAnswers,
     ...mediaColumns(media),
     ...wagerColumns(wager),
+    adminReview: formData.get("adminReview") === "true",
     timeLimitSeconds: parsed.data.timeLimitSeconds,
     pointsBase: parsed.data.pointsBase,
   });

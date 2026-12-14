@@ -27,7 +27,11 @@ import { loadRoundInfo } from "@/lib/live-quiz/round-info";
 import { RoundIntro } from "@/components/live/round-intro";
 import { LiveHost } from "./live-host";
 import { HostControls } from "./host-controls";
-import { ScoreAdjustPanel } from "./score-adjust-panel";
+import { RoundBreakHostCard } from "./round-break-host-card";
+import {
+  canReviewSession,
+  roundBreakPhaseOf,
+} from "@/lib/live-quiz/answer-review";
 import { setPublicEventAction } from "./public-event-actions";
 
 // Date → "YYYY-MM-DDTHH:mm" for <input type="datetime-local">. We use
@@ -104,6 +108,7 @@ export default async function HostLobbyPage({
       hostId: gameSessions.hostId,
       status: gameSessions.status,
       pausedFromStatus: gameSessions.pausedFromStatus,
+      roundBreakPhase: gameSessions.roundBreakPhase,
       publicEvent: gameSessions.publicEvent,
       venue: gameSessions.venue,
       scheduledStartAt: gameSessions.scheduledStartAt,
@@ -126,6 +131,7 @@ export default async function HostLobbyPage({
   if (!row) notFound();
 
   const isHost = row.hostId === session.user.id;
+  const roundBreakPhase = roundBreakPhaseOf(row);
 
   // Roster — load teams + members in two queries; group on the server side
   // so the JSX stays simple.
@@ -314,6 +320,21 @@ export default async function HostLobbyPage({
         </h1>
       </header>
 
+      {/* First on the page: the host reviews from a phone during the break. */}
+      {roundBreakPhase && (
+        <RoundBreakHostCard
+          code={upper}
+          phase={roundBreakPhase}
+          canReview={
+            roundBreakPhase === "intermission" &&
+            canReviewSession(
+              { id: session.user.id, role: session.user.role },
+              row.hostId
+            )
+          }
+        />
+      )}
+
       <section className="space-y-2 rounded-md border border-border bg-card px-6 py-8 text-center">
         <p className="text-xs uppercase tracking-widest text-muted-foreground">
           {t("joinCodeLabel")}
@@ -408,7 +429,11 @@ export default async function HostLobbyPage({
       </section>
 
       {isHost ? (
-        <HostControls code={upper} status={row.status} />
+        <HostControls
+          code={upper}
+          status={row.status}
+          roundBreakPhase={roundBreakPhase}
+        />
       ) : (
         <p className="rounded-md bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
           {t("readOnlyNotice")}
@@ -438,35 +463,6 @@ export default async function HostLobbyPage({
             {tRules("hostHint")}
           </p>
         </section>
-      )}
-
-      {row.status === "between_rounds" && (
-        <section className="space-y-3 rounded-md border border-amber-400/40 bg-amber-400/5 px-4 py-5">
-          <div className="space-y-1 text-center">
-            <p className="text-xs uppercase tracking-widest text-amber-300">
-              {t("betweenRoundsEyebrow")}
-            </p>
-            <p className="font-heading text-xl uppercase tracking-wider">
-              {t("betweenRoundsTitle")}
-            </p>
-            <p className="text-sm text-muted-foreground">
-              {t("betweenRoundsHint")}
-            </p>
-          </div>
-        </section>
-      )}
-
-      {isHost && row.status === "between_rounds" && sessionTeams.length > 0 && (
-        <ScoreAdjustPanel
-          code={upper}
-          teams={sessionTeams.map((tm) => ({
-            id: tm.id,
-            name: tm.name,
-            color: tm.color,
-            avatarEmoji: tm.avatarEmoji,
-            totalScore: tm.totalScore,
-          }))}
-        />
       )}
 
       {/* On the rules slide the current question is the one already played. */}

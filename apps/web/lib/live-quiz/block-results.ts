@@ -13,6 +13,7 @@ import {
   type BlockRevealMode,
   type BlockSummary,
 } from "@/lib/live-quiz/block-reveal";
+import { loadPendingReviewDeltas } from "@/lib/live-quiz/answer-review-service";
 
 type SessionStatus = Parameters<typeof blockRevealMode>[0]["status"];
 
@@ -54,18 +55,41 @@ async function maskOpenQuestion(
   };
 }
 
-/**
- * What players and the TV may see about the current question and its
- * block (see block-reveal.ts). Grading is untouched; this only decides
- * what leaves the server.
- */
-export async function loadBlockReveal(input: {
+type BlockRevealInput = {
   sessionId: string;
   status: SessionStatus;
   pausedFromStatus: SessionStatus | null;
   currentQuestionId: string | null;
   locale: string;
-}): Promise<BlockReveal> {
+};
+
+/**
+ * What players and the TV may see about the current question and its
+ * block (see block-reveal.ts). Grading is untouched; this only decides
+ * what leaves the server.
+ *
+ * Its `maskScores` also keeps back the points the host changed during a
+ * round-break intermission that is still up (see answer-review.ts), so
+ * every leaderboard players can reach shows them only once it ends.
+ */
+export async function loadBlockReveal(
+  input: BlockRevealInput
+): Promise<BlockReveal> {
+  const [reveal, pendingReview] = await Promise.all([
+    loadBlockRevealParts(input),
+    loadPendingReviewDeltas(input.sessionId, input.status),
+  ]);
+  if (pendingReview.size === 0) return reveal;
+  return {
+    ...reveal,
+    maskScores: (rows) =>
+      scoresBeforeBlock(reveal.maskScores(rows), pendingReview),
+  };
+}
+
+async function loadBlockRevealParts(
+  input: BlockRevealInput
+): Promise<BlockReveal> {
   const questionId = input.currentQuestionId;
   if (!questionId) return NORMAL;
 

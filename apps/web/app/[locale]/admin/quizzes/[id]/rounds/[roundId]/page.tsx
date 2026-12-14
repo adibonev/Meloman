@@ -52,6 +52,7 @@ export default async function AdminRoundDetailPage({
       subIndex: questions.subIndex,
       isWager: questions.isWager,
       maxWager: questions.maxWager,
+      adminReview: questions.adminReview,
       mediaType: questions.mediaType,
     })
     .from(questions)
@@ -91,6 +92,9 @@ export default async function AdminRoundDetailPage({
                 }),
               question.isWager &&
                 t("wagerBadge", { max: question.maxWager ?? 0 }),
+              question.adminReview &&
+                !question.isWager &&
+                t("adminReviewBadge"),
             ]
               .filter(Boolean)
               .join(" · ")}

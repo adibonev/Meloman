@@ -113,7 +113,7 @@ export function correctAnswerLabel(
   return null;
 }
 
-function questionMaxPoints(
+export function questionMaxPoints(
   questionType: string,
   pointsBase: number,
   correctAnswer: unknown

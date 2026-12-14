@@ -79,6 +79,9 @@ export const questions = pgTable(
     // Correct = +wager, wrong = -wager (never below 0 total).
     isWager: boolean("is_wager").notNull().default(false),
     maxWager: integer("max_wager"),
+    // Open-text only: the host reviews every team's answer after the
+    // round (and may give or take points) before the ranking is shown.
+    adminReview: boolean("admin_review").notNull().default(false),
     // FK to stories.id will be added in Sprint 5 once the stories table exists.
     linkedStoryId: uuid("linked_story_id"),
   },

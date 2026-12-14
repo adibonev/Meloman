@@ -67,6 +67,15 @@ export const gameSessions = pgTable(
     // `reading`, `active` or `reveal`, and we need to remember which one so
     // resume puts us back there cleanly. Nullable: only set while status === 'paused'.
     pausedFromStatus: gameSessionStatusEnum("paused_from_status"),
+    // Step of a round break, only set while status === 'between_rounds':
+    // 'intermission' = drinks-break cover slide; the host may review and
+    // re-score answers, and players see nothing about points.
+    // 'ranking' = team order without points, before the next round.
+    // Null in a between_rounds session means 'ranking' (sessions that
+    // reached the break before this column existed).
+    roundBreakPhase: varchar("round_break_phase", { length: 16 }).$type<
+      "intermission" | "ranking"
+    >(),
     // Surfaced on the public /events page when the host opts in. Venue
     // is free text (e.g. "Бар Х, Видин").
     publicEvent: boolean("public_event").notNull().default(false),

@@ -11,6 +11,8 @@ import {
 // naming convention; helpers below enforce it so callers don't free-form
 // channel names.
 
+export const PUSHER_TIMEOUT_MS = 5000;
+
 let cached: Pusher | null = null;
 
 function getClient(): Pusher {
@@ -32,6 +34,12 @@ function getClient(): Pusher {
     secret,
     cluster,
     useTLS: true,
+    // Without a timeout a stalled request to Pusher never settles, so the
+    // host's Server Action never returns and every later action on that
+    // TV (SPACE, auto-reveal) queues behind it until the page reloads.
+    // Seen in the 10x5 load test. broadcast() logs the abort and the
+    // phones catch up through their watchdog.
+    timeout: PUSHER_TIMEOUT_MS,
   });
   return cached;
 }

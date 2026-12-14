@@ -67,7 +67,7 @@ test.describe("question type forms", () => {
     await page.getByLabel("Question text").fill("Name this track.");
     await page.getByLabel("Accepted answers").fill("Queen");
     await page.getByRole("button", { name: "Create question" }).click();
-    await expect(page.getByText("Attach an MP3 file.")).toBeVisible();
+    await expect(page.getByText("Attach an audio file (MP3 or M4A).")).toBeVisible();
 
     await openQuestionForm(page, roundUrl, "Image Reveal");
     await page.getByLabel("Question text").fill("Who is this artist?");

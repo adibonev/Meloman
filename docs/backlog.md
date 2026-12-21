@@ -22,6 +22,22 @@ Each item lists:
 
 ## Items
 
+### Hidden answers inside question blocks (LANDED 2026-12-21)
+
+- **What**: SHIPPED. In a block of sub-questions only the last part shows
+  results. Earlier parts reveal no correct answer, ✓/✗ or per-question
+  points on the TV, the web phone or the mobile app; the server keeps
+  them out of the payloads (`block-reveal.ts` decides the mode,
+  `block-results.ts` shapes what leaves the server). After the last part
+  a block summary lists every correct answer and each team's block
+  points (TV, web phone, and mobile via `blockSummary` on the play API).
+  The mid-block leaderboard shows totals from before the block, so it
+  can't leak partial block points. Host override and normal questions
+  are unchanged.
+- **Why**: Showing each sub-answer lets teams correct later parts of the
+  same block.
+- **Tests**: `block-reveal.test.ts` (mode, summary, pre-block scores).
+
 ### Manual point adjustment between rounds (LANDED 2026-05-16)
 
 - **What**: SHIPPED. A `−/+` stepper next to each team on the host

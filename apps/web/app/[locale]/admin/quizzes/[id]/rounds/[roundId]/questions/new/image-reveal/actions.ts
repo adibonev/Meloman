@@ -86,6 +86,7 @@ export async function createImageRevealQuestionAction(
     mediaSource: parsed.data.imageSource,
     mediaAttribution: parsed.data.imageAttribution ?? null,
     mediaBlurPx: parsed.data.blurPx,
+    adminReview: formData.get("adminReview") === "true",
     orderIndex: nextOrder,
     timeLimitSeconds: parsed.data.timeLimitSeconds,
     pointsBase: parsed.data.pointsBase,

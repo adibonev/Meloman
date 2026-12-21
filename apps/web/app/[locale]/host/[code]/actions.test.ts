@@ -34,8 +34,11 @@ import {
   revealAnswerAction,
   showQuestionAction,
   startRoundAction,
+  stepBackAction,
 } from "./actions";
 import {
+  deleteResults,
+  deletes,
   resetFakeDb,
   selectResults,
   updateResults,
@@ -323,5 +326,107 @@ describe("pause and resume before the answers open", () => {
     selectResults.push([session({ status: "listening" })]);
     await expect(pauseSessionAction("ABC123")).resolves.toEqual({ ok: true });
     expect(updates[0]).toMatchObject({ pausedFromStatus: "listening" });
+  });
+});
+
+describe("stepBackAction", () => {
+  const round1 = [
+    question({ id: "q1", orderIndex: 0 }),
+    question({ id: "q2", orderIndex: 1 }),
+  ];
+
+  it("takes a timer started by mistake back to the question and deletes those answers", async () => {
+    selectResults.push([
+      session({
+        status: "active",
+        currentQuestionId: "q2",
+        questionStartedAt: new Date(990_000),
+        questionEndsAt: new Date(1_030_000),
+      }),
+    ]);
+    selectResults.push(round1);
+    updateResults.push([{ id: "s1" }]);
+    deleteResults.push([
+      { teamId: "t1", pointsAwarded: 2 },
+      { teamId: "t2", pointsAwarded: 0 },
+    ]);
+
+    await expect(stepBackAction("abc123")).resolves.toEqual({ ok: true });
+
+    expect(updates[0]).toEqual({
+      status: "reading",
+      questionStartedAt: null,
+      questionEndsAt: null,
+    });
+    expect(deletes.count).toBe(1);
+    // Only the team that won points gets them taken back.
+    expect(updates).toHaveLength(2);
+    expect(updates[1]).toHaveProperty("totalScore");
+    expect(broadcast).toHaveBeenCalledWith(
+      "quiz-ABC123",
+      "question-started",
+      expect.objectContaining({ questionId: "q2", phase: "reading" })
+    );
+  });
+
+  it("goes from a question not yet answered back to the previous reveal", async () => {
+    selectResults.push([session({ status: "reading", currentQuestionId: "q2" })]);
+    selectResults.push(round1);
+    updateResults.push([{ id: "s1" }]);
+
+    await expect(stepBackAction("abc123")).resolves.toEqual({ ok: true });
+
+    expect(updates).toEqual([
+      {
+        status: "reveal",
+        currentQuestionId: "q1",
+        questionStartedAt: null,
+        questionEndsAt: null,
+      },
+    ]);
+    // No timer ran, so there are no answers to delete.
+    expect(deletes.count).toBe(0);
+    expect(broadcast).toHaveBeenCalledWith(
+      "quiz-ABC123",
+      "question-revealed",
+      expect.objectContaining({ questionId: "q1" })
+    );
+  });
+
+  it("goes from a round's first question back to its rules slide", async () => {
+    selectResults.push([session({ status: "reading", currentQuestionId: "q1" })]);
+    selectResults.push(round1);
+    updateResults.push([{ id: "s1" }]);
+
+    await expect(stepBackAction("abc123")).resolves.toEqual({ ok: true });
+
+    expect(updates[0]).toMatchObject({
+      status: "round_intro",
+      currentQuestionId: null,
+    });
+  });
+
+  it("never takes back a revealed question", async () => {
+    selectResults.push([session({ status: "reveal", currentQuestionId: "q2" })]);
+    selectResults.push(round1);
+
+    await expect(stepBackAction("abc123")).resolves.toEqual({
+      errorKey: "invalidState",
+    });
+    expect(updates).toEqual([]);
+    expect(deletes.count).toBe(0);
+    expect(broadcast).not.toHaveBeenCalled();
+  });
+
+  it("undoes nothing when the question moved on meanwhile (timer ran out)", async () => {
+    selectResults.push([session({ status: "active", currentQuestionId: "q2" })]);
+    selectResults.push(round1);
+    updateResults.push([]);
+
+    await expect(stepBackAction("abc123")).resolves.toEqual({
+      errorKey: "invalidState",
+    });
+    expect(deletes.count).toBe(0);
+    expect(broadcast).not.toHaveBeenCalled();
   });
 });

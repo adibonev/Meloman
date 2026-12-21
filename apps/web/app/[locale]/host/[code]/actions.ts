@@ -29,6 +29,7 @@ import {
   type RoundBreakPhase,
 } from "@/lib/live-quiz/answer-review";
 import { publishPendingReviews } from "@/lib/live-quiz/answer-review-service";
+import { stepBackTarget } from "@/lib/live-quiz/step-back";
 
 type HostActionErrorKey =
   | "unauthorized"
@@ -473,6 +474,116 @@ export async function revealAnswerAction(
     questionId: session.currentQuestionId,
     serverNow: Date.now(),
   });
+
+  return { ok: true };
+}
+
+// "← Назад": undo the host's last press on a question that is not yet
+// revealed (see step-back.ts for where it goes). Answers sent while the
+// timer ran by mistake are deleted and their points taken back, so the
+// teams can answer again when the question reopens.
+export async function stepBackAction(code: string): Promise<HostActionResult> {
+  const loaded = await loadHostSession(code);
+  if ("errorKey" in loaded) return loaded;
+
+  const { session, upperCode } = loaded;
+  const currentQuestionId = session.currentQuestionId;
+  if (!currentQuestionId) {
+    return { errorKey: "noCurrentQuestion" };
+  }
+
+  const ordered = await loadOrderedQuestions(session.quizId);
+  const target = stepBackTarget({
+    status: session.status,
+    currentQuestionId,
+    ordered,
+  });
+  if (!target) {
+    return { errorKey: "invalidState" };
+  }
+
+  const cleared = { questionStartedAt: null, questionEndsAt: null };
+  const values =
+    target.kind === "reading"
+      ? { status: "reading" as const, ...cleared }
+      : target.kind === "previousReveal"
+        ? {
+            status: "reveal" as const,
+            currentQuestionId: target.questionId,
+            ...cleared,
+          }
+        : {
+            status: "round_intro" as const,
+            currentQuestionId: target.afterQuestionId,
+            ...cleared,
+          };
+
+  // Conditional on the status and the question: a timer that ran out (the
+  // auto-reveal) or a second press in the meantime wins, nothing is undone
+  // twice.
+  const moved = await db
+    .update(gameSessions)
+    .set(values)
+    .where(
+      and(
+        eq(gameSessions.id, session.id),
+        eq(gameSessions.status, session.status),
+        eq(gameSessions.currentQuestionId, currentQuestionId)
+      )
+    )
+    .returning({ id: gameSessions.id });
+  if (moved.length === 0) {
+    return { errorKey: "invalidState" };
+  }
+
+  // Answers exist only once the timer ran.
+  if (session.status === "active") {
+    const removed = await db
+      .delete(answers)
+      .where(
+        and(
+          eq(answers.questionId, currentQuestionId),
+          inArray(
+            answers.teamId,
+            db
+              .select({ id: teams.id })
+              .from(teams)
+              .where(eq(teams.sessionId, session.id))
+          )
+        )
+      )
+      .returning({
+        teamId: answers.teamId,
+        pointsAwarded: answers.pointsAwarded,
+      });
+    for (const answer of removed) {
+      if (answer.pointsAwarded === 0) continue;
+      await db
+        .update(teams)
+        .set({
+          totalScore: sql`GREATEST(0, ${teams.totalScore} - ${answer.pointsAwarded})`,
+        })
+        .where(eq(teams.id, answer.teamId));
+    }
+  }
+
+  const serverNow = Date.now();
+  if (target.kind === "reading") {
+    await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionStarted, {
+      questionId: currentQuestionId,
+      phase: "reading",
+      serverNow,
+    });
+  } else if (target.kind === "previousReveal") {
+    await broadcast(quizChannel(upperCode), PUSHER_EVENTS.questionRevealed, {
+      questionId: target.questionId,
+      serverNow,
+    });
+  } else {
+    await broadcast(quizChannel(upperCode), PUSHER_EVENTS.scoresUpdated, {
+      reason: "round-intro",
+    });
+  }
 
   return { ok: true };
 }

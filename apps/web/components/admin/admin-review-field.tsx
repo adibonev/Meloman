@@ -3,7 +3,8 @@
 import { useTranslations } from "next-intl";
 
 /**
- * "Admin review after the round" checkbox of the open-text question form:
+ * "Admin review after the round" checkbox of the typed-answer question
+ * forms (open text, audio, image reveal):
  * ticked questions appear on the host's review page during the break
  * after their round (and only rounds with one get that break).
  */

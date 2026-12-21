@@ -16,6 +16,7 @@ import {
 } from "@/lib/schemas/question";
 import { namedUploadError, uploadMediaFile } from "@/lib/upload-client";
 import { UploadProgress } from "@/components/admin/upload-progress";
+import { AdminReviewField } from "@/components/admin/admin-review-field";
 import { createImageRevealQuestionAction } from "./actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -79,6 +80,7 @@ export function ImageRevealForm({
     "imageMissing" | "imageTooLarge" | "imageWrongType" | null
   >(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [adminReview, setAdminReview] = useState(false);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -255,6 +257,7 @@ export function ImageRevealForm({
       formData.set("timeLimitSeconds", String(values.timeLimitSeconds));
       formData.set("pointsBase", String(values.pointsBase));
       formData.set("imageKey", upload.key);
+      formData.set("adminReview", String(adminReview));
       const result = await createImageRevealQuestionAction(
         quizId,
         roundId,
@@ -466,6 +469,8 @@ export function ImageRevealForm({
           )}
         </div>
       </div>
+
+      <AdminReviewField checked={adminReview} onChange={setAdminReview} />
 
       {serverErrorKey && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

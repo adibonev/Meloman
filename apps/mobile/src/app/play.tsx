@@ -15,6 +15,7 @@ import {
   guestLogin,
   joinTeam,
   submitAnswer,
+  type BlockSummary,
   type PlayState,
   type SubmitAnswerPayload,
 } from "@/lib/api";
@@ -627,10 +628,56 @@ function Lobby({
         </View>
       )}
 
+      {state.status === "reveal" && state.blockSummary ? (
+        <BlockSummaryCard summary={state.blockSummary} teamId={team.id} />
+      ) : null}
+
       {error ? (
         <Text className="mt-[16px] text-center text-danger">{error}</Text>
       ) : null}
     </ScrollView>
+  );
+}
+
+/** End-of-block slide: the block's correct answers and points per team. */
+function BlockSummaryCard({
+  summary,
+  teamId,
+}: {
+  summary: BlockSummary;
+  teamId: string;
+}) {
+  const mine = summary.teams.find((t) => t.id === teamId);
+  return (
+    <View className="mt-[24px] gap-[12px] rounded-[14px] border border-l-[3px] border-border-strong border-l-accent bg-card p-[24px]">
+      <Text className="text-[12px] font-bold uppercase tracking-[2px] text-accent">
+        Резултат от блока
+      </Text>
+      {mine ? (
+        <Text className="text-[18px] font-black text-fg">
+          Вашият отбор: {mine.points} от {summary.maxPoints} т.
+        </Text>
+      ) : null}
+      <Text className={MUTED}>Верните отговори</Text>
+      {summary.parts.map((part) => {
+        const correct = part.correctByTeam[teamId] === true;
+        return (
+          <Text key={part.index} className="text-[15px] text-fg">
+            {correct ? "✓" : "✗"} {part.index}. {part.questionText}
+            {part.correctAnswerLabel ? ` — ${part.correctAnswerLabel}` : ""}
+          </Text>
+        );
+      })}
+      <Text className={MUTED}>Точки от блока</Text>
+      {summary.teams.map((t) => (
+        <Text
+          key={t.id}
+          className={`text-[15px] ${t.id === teamId ? "font-extrabold text-accent" : "text-fg"}`}
+        >
+          {t.avatarEmoji} {t.name}: {t.points}/{summary.maxPoints}
+        </Text>
+      ))}
+    </View>
   );
 }
 

@@ -246,6 +246,26 @@ export type PlayState = {
   // Mid-block the server keeps the answer and the result back until the
   // block's last part. Optional: older servers don't send it.
   blockResultsHidden?: boolean;
+  // After the block's last part: its correct answers and each team's
+  // block points. Optional: older servers don't send it.
+  blockSummary?: BlockSummary | null;
+};
+
+export type BlockSummary = {
+  maxPoints: number;
+  parts: {
+    index: number;
+    questionText: string;
+    correctAnswerLabel: string | null;
+    correctByTeam: Record<string, boolean>;
+  }[];
+  teams: {
+    id: string;
+    name: string;
+    color: string;
+    avatarEmoji: string;
+    points: number;
+  }[];
 };
 
 export function getPlayState(code: string) {

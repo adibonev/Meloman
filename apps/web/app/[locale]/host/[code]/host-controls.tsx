@@ -8,6 +8,7 @@ import {
   isPausable,
   type SessionStatus,
 } from "@/lib/live-quiz/question-phase";
+import { canStepBack } from "@/lib/live-quiz/step-back";
 import {
   continueFromBetweenRoundsAction,
   nextQuestionAction,
@@ -18,6 +19,7 @@ import {
   showQuestionAction,
   startQuizAction,
   startRoundAction,
+  stepBackAction,
 } from "./actions";
 
 type ServerErrorKey =
@@ -149,6 +151,16 @@ export function HostControls({
               : roundBreakPhase === "intermission"
                 ? tb("endIntermission")
                 : t("startNextRound")}
+          </Button>
+        )}
+        {canStepBack(status) && (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => runAction(() => stepBackAction(code))}
+            disabled={isPending}
+          >
+            {isPending ? t("working") : t("stepBack")}
           </Button>
         )}
         {isPausable(status) && (

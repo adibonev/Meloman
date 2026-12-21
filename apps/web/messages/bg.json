@@ -883,10 +883,11 @@
     "mediaPause": "Пауза",
     "working": "Изпълнява се...",
     "hint": {
-      "space": "SPACE — старт / разкрий / следващ",
+      "space": "SPACE — старт / разкрий / следващ (таймерът: 2× SPACE)",
       "pause": "P — пауза / продължи",
       "leaderboard": "L — класиране",
-      "exit": "ESC — назад към lobby"
+      "exit": "ESC — назад към lobby",
+      "back": "← — назад (грешно натискане)"
     },
     "exitFullscreen": "Излез от fullscreen",
     "fullscreenEnter": "Цял екран",
@@ -916,7 +917,9 @@
     "wagerBadge": "Залог до {max} т.",
     "playMedia": "▶ Пусни",
     "wagerStake": "Залог {wager}",
-    "blockAnswersLocked": "Отговорите са записани — резултатът е след последния подвъпрос"
+    "blockAnswersLocked": "Отговорите са записани — резултатът е след последния подвъпрос",
+    "stepBackButton": "← Назад",
+    "confirmStartTimer": "Натисни SPACE още веднъж, за да пуснеш таймера"
   },
   "BlockSummary": {
     "eyebrow": "Блок от въпроси",
@@ -1016,7 +1019,8 @@
       "answerNotFound": "Този отговор вече не съществува.",
       "wrongQuestionType": "Този тип въпрос не подлежи на ръчна оценка.",
       "generic": "Нещо се обърка. Опитай отново."
-    }
+    },
+    "stepBack": "← Назад"
   },
   "Nav": {
     "home": "Начало",

@@ -36,6 +36,59 @@ Each item lists:
 - **Tests**: `guest-video-overlay.test.tsx`, `isPlayPauseShortcut` in
   `host-media-controls.test.ts`.
 
+### Review after the round for audio and image questions (LANDED 2026-12-21)
+
+- **What**: SHIPPED. The "Проверка от админ след рунда" checkbox, until
+  now on open-text questions only, is also on the audio and image-reveal
+  question forms. Ticked questions of any of the three types appear on
+  the host's review page in the break after their round
+  (`isReviewableQuestion` in `answer-review.ts`).
+- **Why**: Teams type their answer on these too, so spelling can fool the
+  auto-grader; the host wants to check answers once per round, in the
+  break, not after every question.
+- **Notes**: The image-reveal form has no edit mode, so an existing image
+  question can't be ticked after it was created.
+
+### Host "← Назад" for a press made by mistake (LANDED 2026-12-21)
+
+- **What**: SHIPPED. `stepBackAction` + `lib/live-quiz/step-back.ts`.
+  A "← Назад" button (TV footer and host lobby) and the ← key undo one
+  step on a question that is not revealed yet:
+  - answers + timer started by mistake → back to the question slide
+    (round with the question-first step); timer fields cleared, answers
+    sent in those seconds deleted and their points taken back, phones go
+    back to waiting;
+  - question opened by mistake → back to the previous question's reveal
+    (same round), or to the round's rules slide from its first question.
+  Conditional on status + `current_question_id`, so a timer that runs out
+  meanwhile wins. Never across a round break, never from a reveal; points
+  of already revealed questions are untouched.
+  On the TV, starting the timer from the question slide takes SPACE twice
+  within 2 s (an on-screen prompt asks for the second press). A double
+  press rather than a hold, because presentation clickers can't hold.
+- **Why**: A stray SPACE started the timer or skipped a question with no
+  way back.
+- **Tests**: `step-back.test.ts`, `stepBackAction` in host
+  `actions.test.ts`, e2e case in `e2e/full/host-controls.spec.ts`.
+- **Notes**: Taking back points uses `GREATEST(0, …)` like awarding them,
+  so a wager loss that was clamped at 0 can't be restored exactly.
+
+### Hidden answers inside question blocks (LANDED 2026-12-21)
+
+- **What**: SHIPPED. In a block of sub-questions only the last part shows
+  results. Earlier parts reveal no correct answer, ✓/✗ or per-question
+  points on the TV, the web phone or the mobile app; the server keeps
+  them out of the payloads (`block-reveal.ts` decides the mode,
+  `block-results.ts` shapes what leaves the server). After the last part
+  a block summary lists every correct answer and each team's block
+  points (TV, web phone, and mobile via `blockSummary` on the play API).
+  The mid-block leaderboard shows totals from before the block, so it
+  can't leak partial block points. Host override and normal questions
+  are unchanged.
+- **Why**: Showing each sub-answer lets teams correct later parts of the
+  same block.
+- **Tests**: `block-reveal.test.ts` (mode, summary, pre-block scores).
+
 ### Manual point adjustment between rounds (LANDED 2026-05-16)
 
 - **What**: SHIPPED. A `−/+` stepper next to each team on the host

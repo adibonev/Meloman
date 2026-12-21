@@ -22,6 +22,30 @@ Each item lists:
 
 ## Items
 
+### Host "← Назад" for a press made by mistake (LANDED 2026-12-21)
+
+- **What**: SHIPPED. `stepBackAction` + `lib/live-quiz/step-back.ts`.
+  A "← Назад" button (TV footer and host lobby) and the ← key undo one
+  step on a question that is not revealed yet:
+  - answers + timer started by mistake → back to the question slide
+    (round with the question-first step); timer fields cleared, answers
+    sent in those seconds deleted and their points taken back, phones go
+    back to waiting;
+  - question opened by mistake → back to the previous question's reveal
+    (same round), or to the round's rules slide from its first question.
+  Conditional on status + `current_question_id`, so a timer that runs out
+  meanwhile wins. Never across a round break, never from a reveal; points
+  of already revealed questions are untouched.
+  On the TV, starting the timer from the question slide takes SPACE twice
+  within 2 s (an on-screen prompt asks for the second press). A double
+  press rather than a hold, because presentation clickers can't hold.
+- **Why**: A stray SPACE started the timer or skipped a question with no
+  way back.
+- **Tests**: `step-back.test.ts`, `stepBackAction` in host
+  `actions.test.ts`, e2e case in `e2e/full/host-controls.spec.ts`.
+- **Notes**: Taking back points uses `GREATEST(0, …)` like awarding them,
+  so a wager loss that was clamped at 0 can't be restored exactly.
+
 ### Hidden answers inside question blocks (LANDED 2026-12-21)
 
 - **What**: SHIPPED. In a block of sub-questions only the last part shows

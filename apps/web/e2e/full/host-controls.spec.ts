@@ -45,6 +45,45 @@ test.describe("host controls", () => {
     ).toBeVisible();
   });
 
+  test("host can step back from a timer started by mistake", async ({
+    page,
+  }) => {
+    const title = uniqueTitle("E2E Step back");
+    const roundUrl = await createQuizWithRound(page, title);
+    await addMcQuestion(page, roundUrl, "Started too soon?");
+    await publishQuiz(page, title);
+
+    await page.goto("/en/admin/quizzes");
+    await page.getByRole("link", { name: title }).click();
+    await page.getByRole("button", { name: "Start live session" }).click();
+    await expect(page).toHaveURL(/\/en\/host\/[A-Z0-9]+$/);
+
+    // lobby → round rules slide → question → answers + timer
+    await startFirstRound(page);
+    await expect(
+      page.getByRole("button", { name: "Reveal answer" })
+    ).toBeVisible();
+
+    // Timer started by mistake: back to the question, no timer.
+    await page.getByRole("button", { name: "← Back" }).click();
+    await expect(
+      page.getByRole("button", { name: "Show answers" })
+    ).toBeVisible();
+
+    // The round's first question: back to its rules slide.
+    await page.getByRole("button", { name: "← Back" }).click();
+    await expect(
+      page.getByRole("button", { name: "Start the round" })
+    ).toBeVisible();
+
+    // And forward again as normal.
+    await page.getByRole("button", { name: "Start the round" }).click();
+    await page.getByRole("button", { name: "Show answers" }).click();
+    await expect(
+      page.getByRole("button", { name: "Reveal answer" })
+    ).toBeVisible();
+  });
+
   test("round with a ticked open question: break, review, ranking", async ({
     browser,
   }) => {

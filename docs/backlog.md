@@ -22,6 +22,16 @@ Each item lists:
 
 ## Items
 
+### Failed answer submit is shown on the phone (LANDED 2026-12-21)
+
+- **What**: FIXED. On the web player screen, a submit whose request
+  itself fails (dropped connection, server error, or a new deploy while
+  the page was open) used to show nothing: the captain thought the answer
+  went. It now shows "Отговорът не стигна до сървъра…" and refreshes, so
+  the phone shows "submitted" if the answer reached the server after all.
+  The mobile app already reported these errors.
+- **Tests**: `play/[code]/lobby/question-panel.test.tsx`.
+
 ### Replay and play/pause for final-round videos (LANDED 2026-12-21)
 
 - **What**: SHIPPED. Question clips (audio and video) already had "↻

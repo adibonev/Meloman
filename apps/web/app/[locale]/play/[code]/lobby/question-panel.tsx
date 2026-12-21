@@ -74,6 +74,7 @@ type AnswerErrorKey =
   | "alreadySubmitted"
   | "unsupportedQuestionType"
   | "invalidWager"
+  | "notSent"
   | "generic";
 
 const TEXT_QUESTION_TYPES: readonly QuestionType[] = [
@@ -307,7 +308,19 @@ export function QuestionPanel({
     if (question.maxWager !== null) formData.set("wager", wager);
 
     startTransition(async () => {
-      const result = await submitAnswerAction(code, formData);
+      let result: Awaited<ReturnType<typeof submitAnswerAction>>;
+      try {
+        result = await submitAnswerAction(code, formData);
+      } catch {
+        // The request itself failed: a dropped connection, a server error,
+        // or a new deploy while this page was open (its action is gone).
+        // Say so, or the captain sees nothing and thinks it went. The
+        // refresh shows "submitted" if it did reach the server after all.
+        setPendingOptionIndex(null);
+        setErrorKey("notSent");
+        router.refresh();
+        return;
+      }
       setPendingOptionIndex(null);
       if ("errorKey" in result && result.errorKey) {
         setErrorKey(result.errorKey);

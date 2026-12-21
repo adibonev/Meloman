@@ -75,12 +75,17 @@ Open a second tab from the host lobby via "Open fullscreen presentation" — the
 
 - Header shows the join code in large type and the current status.
 - During `lobby`, the join code dominates the screen so players can read it from across the venue.
+- On the question slide (answers not open yet), one `SPACE` only shows the prompt "Натисни SPACE още веднъж…"; a second `SPACE` within 2 s opens the answers and starts the timer. A single press followed by nothing leaves the timer off.
+- Pressing `←` (or "← Назад") right after starting the timer returns to the question slide with no timer; the phones go back to waiting and a team that already answered can answer again.
+- Pressing `←` on a question that is not answered yet returns to the previous question's reveal (or to the round's rules slide for the round's first question). `←` does nothing on a revealed question or between rounds.
+- Pressing `R` restarts the current audio / video clip from the start; the timer keeps running unchanged.
+- With the final round's guest video open, `SPACE` pauses / resumes the video and does not move the quiz; after closing it, `SPACE` drives the quiz again.
 - Pressing `SPACE` while the question is active reveals the answer.
 - Pressing `SPACE` while the answer is revealed advances to the next question.
 - Pressing `P` while active pauses the session and freezes the remaining timer.
 - Pressing `P` while paused resumes the session with the same remaining time.
 - Pressing `L` toggles the leaderboard overlay.
-- Pressing `ESC` closes the leaderboard overlay if it is open.
+- Pressing `ESC` closes the leaderboard overlay if it is open; otherwise it returns to the host lobby.
 - The footer shows the keyboard hints, "Working..." while a server action runs, and the most recent error key (if any).
 - Refreshing the presentation page during an active question continues the timer from the real remaining time.
 

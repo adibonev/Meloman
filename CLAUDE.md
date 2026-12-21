@@ -167,11 +167,28 @@ docs and deprecation notices before changing framework-specific code.
 - URL: `/host/session/[code]/present`
 - Fullscreen, designed for TV/projector via HDMI
 - **Keyboard controls:**
-  - `SPACE` — next question / reveal answer (toggle)
+  - `SPACE` — drives the flow: start quiz → round rules → question →
+    answers + timer → reveal → next question. Starting the timer from the
+    question slide takes **two presses within 2 s** (an on-screen prompt
+    asks for the second), so a stray press can't start it.
+  - `←` (ArrowLeft) — step back from a press made by mistake, on a
+    question not yet revealed: timer started → back to the question
+    (answers sent meanwhile are deleted, their points taken back);
+    question opened → back to the previous question's reveal, or to the
+    round's rules slide. Never across a round break, never from a reveal.
+    Same as the "← Назад" button.
+  - `R` — replay the current audio / video clip from the start (also the
+    "↻ Пусни отново" button; Play/Pause button next to it). Never touches
+    the server timer.
   - `P` — pause / resume timer
-  - `O` — open override panel (approve disputed open-text answers)
   - `L` — toggle leaderboard overlay
-  - `ESC` — emergency pause modal
+  - `F` — browser fullscreen
+  - `ESC` — close the leaderboard overlay, else back to the host lobby
+  - While the final round's guest-host video is open, `SPACE` pauses /
+    resumes the video (not the quiz) and `R` replays it.
+  - Answer review is on the host lobby page, not a key: the override
+    panel at each reveal, and the review page in the break after a round
+    for questions ticked "Проверка от админ след рунда".
 - **Layout:**
   - Top: progress indicator (Round 2/4, Q7/10) + theme branding
   - Center: visual area (vinyl animation / blurry image / question text / multiple choice)

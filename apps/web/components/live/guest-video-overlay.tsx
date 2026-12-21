@@ -17,8 +17,10 @@ import {
  *
  * Click-to-close only (backdrop or the ✕). It intentionally does not bind
  * Escape so it can't fight the presentation shell's own ESC handler.
- * R (or the replay button) restarts it from 0 as often as needed; while
- * open, R goes to this video, not a question clip behind it.
+ * R (or the replay button) restarts it from 0 as often as needed, and
+ * SPACE (or the play/pause button) pauses and resumes it. While open,
+ * both keys go to this video: R not to a question clip behind it, SPACE
+ * not to the quiz flow. Neither touches the server timer.
  */
 export function GuestVideoOverlay({ signedUrl }: { signedUrl: string }) {
   const t = useTranslations("HostPresent");
@@ -62,9 +64,11 @@ function GuestVideoPlayer({ signedUrl }: { signedUrl: string }) {
   const startPlayback = useCallback((video: HTMLMediaElement) => {
     video.play().catch(() => {});
   }, []);
-  const { playing, replay } = useHostMediaControls(videoRef, startPlayback, {
-    captureShortcut: true,
-  });
+  const { playing, replay, togglePlay } = useHostMediaControls(
+    videoRef,
+    startPlayback,
+    { captureShortcut: true }
+  );
 
   // Stop the backdrop's close handler when interacting with the video's
   // own controls (play/pause/scrub) or the replay button.
@@ -90,6 +94,7 @@ function GuestVideoPlayer({ signedUrl }: { signedUrl: string }) {
           }}
           playing={playing}
           onReplay={replay}
+          onTogglePlay={togglePlay}
         />
       </div>
     </>

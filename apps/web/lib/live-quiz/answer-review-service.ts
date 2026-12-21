@@ -150,7 +150,7 @@ export async function applyAnswerReview(input: {
     return { errorKey: "answerNotFound" };
   }
   const question = order[targetIndex];
-  // Only ticked open-text questions: everything else is auto-graded.
+  // Only ticked typed-answer questions: everything else is auto-graded.
   if (!isReviewableQuestion(question)) return { errorKey: "notReviewable" };
 
   const decision = decideReview(

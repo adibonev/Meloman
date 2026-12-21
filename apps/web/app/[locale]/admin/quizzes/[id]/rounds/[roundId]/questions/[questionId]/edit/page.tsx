@@ -136,6 +136,7 @@ export default async function EditQuestionPage({
             values: textValues,
             audioKey: q.mediaUrl ?? "",
             audioPreviewUrl: q.mediaUrl ? await signed(q.mediaUrl) : null,
+            adminReview: q.adminReview,
           }}
         />
       );

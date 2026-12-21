@@ -22,6 +22,19 @@ Each item lists:
 
 ## Items
 
+### Review after the round for audio and image questions (LANDED 2026-12-21)
+
+- **What**: SHIPPED. The "Проверка от админ след рунда" checkbox, until
+  now on open-text questions only, is also on the audio and image-reveal
+  question forms. Ticked questions of any of the three types appear on
+  the host's review page in the break after their round
+  (`isReviewableQuestion` in `answer-review.ts`).
+- **Why**: Teams type their answer on these too, so spelling can fool the
+  auto-grader; the host wants to check answers once per round, in the
+  break, not after every question.
+- **Notes**: The image-reveal form has no edit mode, so an existing image
+  question can't be ticked after it was created.
+
 ### Host "← Назад" for a press made by mistake (LANDED 2026-12-21)
 
 - **What**: SHIPPED. `stepBackAction` + `lib/live-quiz/step-back.ts`.

@@ -59,6 +59,7 @@ export async function saveAudioQuestionAction(
     mediaUrl: key,
     mediaType: "audio",
     mediaSource: "Other",
+    adminReview: formData.get("adminReview") === "true",
     timeLimitSeconds: parsed.data.timeLimitSeconds,
     pointsBase: parsed.data.pointsBase,
   });

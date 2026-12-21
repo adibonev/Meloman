@@ -51,6 +51,10 @@ export function reviewOpen(input: {
   return roundBreakPhaseOf(input) === "intermission";
 }
 
+// Question types the teams answer by typing text, which the auto-grader
+// can get wrong (spelling): only these can be ticked for review.
+const TYPED_ANSWER_TYPES = new Set(["open_text", "audio", "image_reveal"]);
+
 /** Whether the host reviews this question's answers after its round. */
 export function isReviewableQuestion(question: {
   questionType: string;
@@ -58,7 +62,7 @@ export function isReviewableQuestion(question: {
   adminReview: boolean;
 }): boolean {
   return (
-    question.questionType === "open_text" &&
+    TYPED_ANSWER_TYPES.has(question.questionType) &&
     question.adminReview &&
     !question.isWager
   );

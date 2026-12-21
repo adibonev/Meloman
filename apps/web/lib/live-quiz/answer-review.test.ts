@@ -83,17 +83,18 @@ describe("roundBreakNextStep", () => {
 });
 
 describe("isReviewableQuestion", () => {
-  it("is only a ticked open-text question without a wager", () => {
+  it("is only a ticked typed-answer question without a wager", () => {
+    for (const questionType of ["open_text", "audio", "image_reveal"]) {
+      const q = { questionType, isWager: false, adminReview: true };
+      expect(isReviewableQuestion(q)).toBe(true);
+      expect(isReviewableQuestion({ ...q, adminReview: false })).toBe(false);
+      expect(isReviewableQuestion({ ...q, isWager: true })).toBe(false);
+    }
     const q = { questionType: "open_text", isWager: false, adminReview: true };
-    expect(isReviewableQuestion(q)).toBe(true);
-    expect(isReviewableQuestion({ ...q, adminReview: false })).toBe(false);
-    expect(isReviewableQuestion({ ...q, isWager: true })).toBe(false);
     for (const questionType of [
       "multiple_choice",
       "decade",
       "emoji",
-      "audio",
-      "image_reveal",
       "lyric_blank",
     ]) {
       expect(isReviewableQuestion({ ...q, questionType })).toBe(false);

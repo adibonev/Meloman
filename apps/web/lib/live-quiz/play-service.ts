@@ -30,6 +30,7 @@ import {
 import { gradeAnswer } from "@/lib/live-quiz/grading";
 import { reviewOpen } from "@/lib/live-quiz/answer-review";
 import { loadBlockReveal } from "@/lib/live-quiz/block-results";
+import type { BlockSummary } from "@/lib/live-quiz/block-reveal";
 import {
   DEFAULT_MAX_WAGER,
   wagerCap,
@@ -770,6 +771,9 @@ export type PlayStateResult =
       // Mid-block: the answer and the team's result are kept back until
       // the block's last part is revealed (see block-reveal.ts).
       blockResultsHidden: boolean;
+      // After the block's last part: every correct answer and each team's
+      // block points. Null otherwise, so nothing leaks mid-block.
+      blockSummary: BlockSummary | null;
     };
 
 /**
@@ -806,8 +810,7 @@ export async function getPlayState(
   if (!sessionRow) return { errorKey: "sessionNotFound" };
 
   const serverNowMs = Date.now();
-  // The API has no locale; the summary isn't sent here, so the base
-  // language is enough.
+  // The API has no locale; the summary is built in the base language.
   const blockReveal = await loadBlockReveal({
     sessionId: sessionRow.id,
     status: sessionRow.status,
@@ -1026,5 +1029,6 @@ export async function getPlayState(
     isEliminated: myTeam ? !myTeam.isActive : false,
     cutoffApplied: sessionTeams.some((t) => !t.isActive),
     blockResultsHidden,
+    blockSummary: blockReveal.mode === "summary" ? blockReveal.summary : null,
   };
 }

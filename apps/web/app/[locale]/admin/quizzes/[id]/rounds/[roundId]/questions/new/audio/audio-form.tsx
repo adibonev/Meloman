@@ -10,6 +10,7 @@ import {
 import { checkMediaFile, MEDIA_UPLOAD_KINDS } from "@/lib/media-upload";
 import { namedUploadError, uploadMediaFile } from "@/lib/upload-client";
 import { UploadProgress } from "@/components/admin/upload-progress";
+import { AdminReviewField } from "@/components/admin/admin-review-field";
 import { saveAudioQuestionAction } from "./actions";
 import {
   appendQuestionId,
@@ -52,6 +53,7 @@ export function AudioForm({
   edit?: QuestionEdit<FormShape> & {
     audioKey: string;
     audioPreviewUrl: string | null;
+    adminReview: boolean;
   };
 }) {
   const t = useTranslations("AdminNewQuestion");
@@ -76,6 +78,7 @@ export function AudioForm({
     "audioMissing" | "audioTooLarge" | "audioWrongType" | null
   >(null);
   const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [adminReview, setAdminReview] = useState(edit?.adminReview ?? false);
   const [isPending, startTransition] = useTransition();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -179,6 +182,7 @@ export function AudioForm({
       formData.set("timeLimitSeconds", String(values.timeLimitSeconds));
       formData.set("pointsBase", String(values.pointsBase));
       formData.set("audioKey", audioKey);
+      formData.set("adminReview", String(adminReview));
       appendQuestionId(formData, edit);
       const result = await saveAudioQuestionAction(
         quizId,
@@ -347,6 +351,8 @@ export function AudioForm({
           )}
         </div>
       </div>
+
+      <AdminReviewField checked={adminReview} onChange={setAdminReview} />
 
       {serverErrorKey && (
         <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">

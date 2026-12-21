@@ -1,6 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useState, useTransition } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useTransition,
+} from "react";
 import { Link, useRouter } from "@/i18n/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -17,6 +23,7 @@ import {
   isPausable,
   type SessionStatus,
 } from "@/lib/live-quiz/question-phase";
+import { canStepBack } from "@/lib/live-quiz/step-back";
 import {
   continueFromBetweenRoundsAction,
   nextQuestionAction,
@@ -27,7 +34,11 @@ import {
   showQuestionAction,
   startQuizAction,
   startRoundAction,
+  stepBackAction,
 } from "../actions";
+
+// How long the first SPACE on the question slide waits for the second.
+const START_CONFIRM_MS = 2000;
 
 type ServerErrorKey =
   | "unauthorized"
@@ -41,8 +52,8 @@ type ServerErrorKey =
   | "generic";
 
 // Wraps the static presentation body, owns the host-side ergonomics:
-//   - keyboard shortcuts (SPACE for advance, L for leaderboard, F for
-//     browser fullscreen, ESC to close)
+//   - keyboard shortcuts (SPACE for advance, ← to undo a press made by
+//     mistake, L for leaderboard, F for browser fullscreen, ESC to close)
 //   - leaderboard overlay open/close state
 //   - server action dispatch with surfaced error
 //
@@ -82,6 +93,20 @@ export function PresentationShell({
   const [isPending, startTransition] = useTransition();
   const fullscreen = useFullscreen();
   const toggleFullscreen = fullscreen.toggle;
+  // SPACE on the question slide starts the answer timer. It takes two
+  // presses within START_CONFIRM_MS, so a stray press (or a clicker's
+  // double send) can't start it. A double press, not a long hold, because
+  // presentation clickers send single key presses and can't hold.
+  const [startArmed, setStartArmed] = useState(false);
+  const armTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const disarmStart = useCallback(() => {
+    if (armTimer.current) clearTimeout(armTimer.current);
+    armTimer.current = null;
+    setStartArmed(false);
+  }, []);
+
+  useEffect(() => disarmStart, [disarmStart, status]);
 
   const advance = useCallback(() => {
     if (!isHost) return;
@@ -105,6 +130,13 @@ export function PresentationShell({
     else if (status === "between_rounds") action = continueFromBetweenRoundsAction;
     else return;
 
+    if (status === "reading" && !startArmed) {
+      setStartArmed(true);
+      armTimer.current = setTimeout(disarmStart, START_CONFIRM_MS);
+      return;
+    }
+    disarmStart();
+
     setServerErrorKey(null);
     startTransition(async () => {
       const result = await action(code);
@@ -114,7 +146,21 @@ export function PresentationShell({
       }
       router.refresh();
     });
-  }, [code, isHost, router, status]);
+  }, [code, disarmStart, isHost, router, startArmed, status]);
+
+  const stepBack = useCallback(() => {
+    if (!isHost || !canStepBack(status)) return;
+    disarmStart();
+    setServerErrorKey(null);
+    startTransition(async () => {
+      const result = await stepBackAction(code);
+      if ("errorKey" in result) {
+        setServerErrorKey(result.errorKey);
+        return;
+      }
+      router.refresh();
+    });
+  }, [code, disarmStart, isHost, router, status]);
 
   const togglePause = useCallback(() => {
     if (!isHost) return;
@@ -146,7 +192,14 @@ export function PresentationShell({
 
       if (event.code === "Space") {
         event.preventDefault();
+        // A held key repeats; only a fresh press counts.
+        if (event.repeat) return;
         advance();
+        return;
+      }
+      if (event.key === "ArrowLeft") {
+        event.preventDefault();
+        stepBack();
         return;
       }
       if (event.key === "p" || event.key === "P") {
@@ -179,7 +232,15 @@ export function PresentationShell({
 
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [advance, code, router, showLeaderboard, toggleFullscreen, togglePause]);
+  }, [
+    advance,
+    code,
+    router,
+    showLeaderboard,
+    stepBack,
+    toggleFullscreen,
+    togglePause,
+  ]);
 
   return (
     <>
@@ -219,6 +280,17 @@ export function PresentationShell({
         )}
         {children}
 
+        {isHost && startArmed && (
+          <div
+            role="status"
+            className="pointer-events-none fixed inset-x-0 bottom-20 z-30 flex justify-center px-6"
+          >
+            <p className="rounded-full border-2 border-accent bg-background/95 px-6 py-3 text-lg font-bold text-foreground shadow-lg backdrop-blur">
+              {t("confirmStartTimer")}
+            </p>
+          </div>
+        )}
+
         {fullscreen.supported && (
           <FullscreenButton
             isFullscreen={fullscreen.isFullscreen}
@@ -232,6 +304,7 @@ export function PresentationShell({
           <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 text-xs uppercase tracking-widest text-muted-foreground">
             <div className="flex flex-wrap items-center gap-4">
               <span>{t("hint.space")}</span>
+              <span>{t("hint.back")}</span>
               <span>{t("hint.pause")}</span>
               <span>{t("hint.leaderboard")}</span>
               <span>{t("hint.exit")}</span>
@@ -244,6 +317,16 @@ export function PresentationShell({
                 <span className="text-destructive">
                   {t(`errors.${serverErrorKey}`)}
                 </span>
+              )}
+              {isHost && canStepBack(status) && (
+                <button
+                  type="button"
+                  onClick={stepBack}
+                  disabled={isPending}
+                  className="rounded-md border border-border px-2 py-1 hover:bg-muted/30 disabled:opacity-50"
+                >
+                  {t("stepBackButton")}
+                </button>
               )}
               {isHost && guestVideoUrl && (
                 <GuestVideoOverlay signedUrl={guestVideoUrl} />

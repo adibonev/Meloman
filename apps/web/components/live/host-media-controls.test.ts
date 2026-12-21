@@ -1,4 +1,4 @@
-import { isReplayShortcut } from "./host-media-controls";
+import { isPlayPauseShortcut, isReplayShortcut } from "./host-media-controls";
 
 function key(overrides: Partial<Parameters<typeof isReplayShortcut>[0]> = {}) {
   return {
@@ -42,6 +42,28 @@ describe("isReplayShortcut", () => {
     ).toBe(false);
     expect(
       isReplayShortcut(key({ target: document.createElement("textarea") }))
+    ).toBe(false);
+  });
+});
+
+describe("isPlayPauseShortcut", () => {
+  it("is a plain SPACE press only", () => {
+    expect(isPlayPauseShortcut(key({ code: "Space" }))).toBe(true);
+    for (const code of ["KeyR", "KeyP", "Enter"]) {
+      expect(isPlayPauseShortcut(key({ code }))).toBe(false);
+    }
+  });
+
+  it("ignores repeats, modifiers, handled keys and text fields", () => {
+    expect(isPlayPauseShortcut(key({ code: "Space", repeat: true }))).toBe(false);
+    expect(isPlayPauseShortcut(key({ code: "Space", ctrlKey: true }))).toBe(false);
+    expect(
+      isPlayPauseShortcut(key({ code: "Space", defaultPrevented: true }))
+    ).toBe(false);
+    expect(
+      isPlayPauseShortcut(
+        key({ code: "Space", target: document.createElement("input") })
+      )
     ).toBe(false);
   });
 });

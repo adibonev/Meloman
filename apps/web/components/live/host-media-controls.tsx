@@ -27,9 +27,21 @@ type ShortcutEvent = Pick<
  * (e.g. the guest video overlay on top) wins.
  */
 export function isReplayShortcut(event: ShortcutEvent): boolean {
+  return isPlainKey(event, "KeyR");
+}
+
+/**
+ * SPACE plays / pauses a fullscreen video overlay (the guest-host video)
+ * instead of moving the quiz on behind it. Same rules as R.
+ */
+export function isPlayPauseShortcut(event: ShortcutEvent): boolean {
+  return isPlainKey(event, "Space");
+}
+
+function isPlainKey(event: ShortcutEvent, code: string): boolean {
   if (event.defaultPrevented || event.repeat) return false;
   if (event.ctrlKey || event.metaKey || event.altKey) return false;
-  if (event.code !== "KeyR") return false;
+  if (event.code !== code) return false;
   const target = event.target;
   if (
     target instanceof HTMLElement &&
@@ -62,7 +74,8 @@ export function isPlayInterrupted(error: unknown): boolean {
  *
  * `captureShortcut` registers R in the capture phase and marks the event
  * handled, so a fullscreen overlay takes R before the question clip
- * behind it does.
+ * behind it does. With it, SPACE plays / pauses this media and stops
+ * there, so it can't also advance the quiz behind the overlay.
  */
 export function useHostMediaControls(
   mediaRef: RefObject<HTMLMediaElement | null>,
@@ -107,6 +120,14 @@ export function useHostMediaControls(
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
+      if (captureShortcut && isPlayPauseShortcut(event)) {
+        event.preventDefault();
+        // Capture phase on window: stopping here keeps the presentation
+        // shell's SPACE (next step of the quiz) from seeing the press.
+        event.stopPropagation();
+        togglePlay();
+        return;
+      }
       if (!isReplayShortcut(event)) return;
       event.preventDefault();
       replay();
@@ -114,7 +135,7 @@ export function useHostMediaControls(
     window.addEventListener("keydown", onKeyDown, captureShortcut);
     return () =>
       window.removeEventListener("keydown", onKeyDown, captureShortcut);
-  }, [captureShortcut, replay]);
+  }, [captureShortcut, replay, togglePlay]);
 
   return { playing, replay, togglePlay, takenOverRef };
 }

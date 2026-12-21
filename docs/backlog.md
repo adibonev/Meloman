@@ -32,6 +32,20 @@ Each item lists:
   The mobile app already reported these errors.
 - **Tests**: `play/[code]/lobby/question-panel.test.tsx`.
 
+### Replay and play/pause for final-round videos (LANDED 2026-12-21)
+
+- **What**: SHIPPED. Question clips (audio and video) already had "↻
+  Пусни отново" + R and Play/Pause on the TV (`host-media-controls.tsx`).
+  The guest-host video overlay of the final round now also has a
+  Play/Pause button, and while it is open SPACE pauses / resumes the video
+  instead of advancing the quiz behind it (R still replays from 0).
+- **Why**: The host must be able to restart or pause the guest video when
+  the room didn't hear it, without a stray SPACE moving the quiz on.
+- **Notes**: Purely local to the TV: the server timer is not touched, and
+  phones never play clips, so nothing is synced over Pusher.
+- **Tests**: `guest-video-overlay.test.tsx`, `isPlayPauseShortcut` in
+  `host-media-controls.test.ts`.
+
 ### Review after the round for audio and image questions (LANDED 2026-12-21)
 
 - **What**: SHIPPED. The "Проверка от админ след рунда" checkbox, until
